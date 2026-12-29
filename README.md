@@ -152,6 +152,10 @@ Copy-paste prompts for every skill live in [`prompts/`](prompts/). Full smoke A/
 | Research notes in Memory | [`skills/research-notes-memory`](skills/research-notes-memory/SKILL.md) | Researcher and writer share wiki-linked notes plus session progress | Memory, Storage |
 | Vendor onboarding files | [`skills/vendor-onboarding-files`](skills/vendor-onboarding-files/SKILL.md) | Collect contracts and onboarding packets, then hand a checklist to compliance | Files, Storage, Memory |
 
+## n8n workflow templates
+
+HTTP Request templates that show Ainoflow Memory and Storage from n8n (inbound without Convert): [`n8n-templates/`](n8n-templates/). Chat or webhook in, REST out. Claude Code, Cursor, and other MCP-capable agents can read the same Memory at `https://mcp.ainoflow.io/mcp/v1/memory` with the same API key.
+
 ## Public docs
 
 - [Ainoflow docs](https://www.ainoflow.io/docs)

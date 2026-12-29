@@ -1,0 +1,747 @@
+{
+  "name": "Ainoflow: text expense tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Text expense tracker\n\nSend `lunch 12.50 EUR food` via Telegram or the webhook.\n\nCredentials: Header Auth `Ainoflow API`, optional Telegram `Telegram Bot`.\nDisable the trigger you do not use.\n\nShield acquire on message id helps prevent duplicate runs.\n\nNative Memory node is not shipped yet; a native Memory node will follow.\n\nSign up: https://www.ainoflow.io/signup?utm_source=n8n&utm_medium=template&utm_campaign=expense-tracker-no-ocr",
+        "width": 420,
+        "height": 480
+      },
+      "id": "sticky-exp",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "tg-trigger",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -40,
+        80
+      ],
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ainoflow-expense",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "wh-exp",
+      "name": "Expense webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sc",
+              "name": "storageCategory",
+              "value": "expenses",
+              "type": "string"
+            },
+            {
+              "id": "mc",
+              "name": "memoryCategory",
+              "value": "expenses",
+              "type": "string"
+            },
+            {
+              "id": "mb",
+              "name": "monthlyBudget",
+              "value": "500",
+              "type": "number"
+            },
+            {
+              "id": "cur",
+              "name": "defaultCurrency",
+              "value": "EUR",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "set-exp",
+      "name": "Set Variables",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const enc = (s) => encodeURIComponent(String(s));\nconst incoming = $input.first().json;\nconst msg = incoming.message || incoming;\nconst body = incoming.body && typeof incoming.body === 'object' ? incoming.body : {};\nconst text = String(\n  msg.text || incoming.text || body.text || ''\n).trim();\nconst messageId = String(\n  msg.message_id || incoming.messageId || body.messageId || ''\n);\nconst chatId = msg.chat && msg.chat.id !== undefined ? msg.chat.id : (incoming.chatId || body.chatId || '');\nif (!text) {\n  throw new Error('No text. Example: lunch 12.50 EUR food');\n}\nconst shieldKey = `expense-msg-${messageId || 'missing-id'}`;\nconst period = new Date().toISOString().slice(0, 7);\nconst storageCategory = incoming.storageCategory || 'expenses';\nconst memoryCategory = incoming.memoryCategory || 'expenses';\nconst monthlyBudget = Number(incoming.monthlyBudget || 500);\nconst defaultCurrency = incoming.defaultCurrency || 'EUR';\nconst budgetKey = `budget/${period}`;\nconst summaryKey = `summaries/${period}`;\nconst base = 'https://api.ainoflow.io';\nreturn [{\n  json: {\n    text,\n    messageId,\n    chatId,\n    shieldKey,\n    period,\n    storageCategory,\n    memoryCategory,\n    monthlyBudget,\n    defaultCurrency,\n    budgetKey,\n    summaryKey,\n    shieldUrl: `${base}/api/v1/shield/${enc(shieldKey)}`,\n    shieldCompleteUrl: `${base}/api/v1/shield/${enc(shieldKey)}/complete`,\n    budgetUrl: `${base}/api/v1/storage/json/${enc(storageCategory)}/${enc(budgetKey)}`,\n    memoryUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/${enc(summaryKey)}`,\n    memoryEditUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/${enc(summaryKey)}/edit`,\n  }\n}];"
+      },
+      "id": "code-norm",
+      "name": "Normalize and encode URLs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.shieldUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ttl",
+              "value": "1800"
+            },
+            {
+              "name": "reference",
+              "value": "expense-tracker-no-ocr"
+            }
+          ]
+        }
+      },
+      "id": "http-shield",
+      "name": "Shield acquire",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        160
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Normalize and encode URLs').first().json;\nconst res = $input.first().json;\nconst statusCode = res.statusCode || 0;\nconst body = res.body !== undefined ? res.body : res;\nconst acquired = Boolean(body && body.acquired);\nconst token = (body && body.token) || (res.headers && (res.headers['x-shield-token'] || res.headers['X-Shield-Token'])) || '';\nreturn [{ json: { ...prev, acquireStatus: statusCode, acquired, shieldToken: token, acquireBody: body } }];"
+      },
+      "id": "code-acq",
+      "name": "Read acquire result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-acq-cond",
+              "leftValue": "={{ $json.acquired }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-acq",
+      "name": "Lock acquired?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1180,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $input.first().json;\nreturn [{\n  json: {\n    ok: false,\n    duplicate: true,\n    chatId: prev.chatId,\n    reply: 'This message was already processed. Duplicate delivery skipped.',\n  }\n}];"
+      },
+      "id": "code-dup",
+      "name": "Duplicate delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $input.first().json;\nconst text = prev.text;\nconst match = text.match(/(\\d+(?:[.,]\\d+)?)\\s*([A-Za-z]{3})/i);\nif (!match) {\n  throw new Error('Could not parse amount and currency. Example: lunch 12.50 EUR food');\n}\nconst amount = Number(String(match[1]).replace(',', '.'));\nconst currency = match[2].toUpperCase();\nconst before = text.slice(0, match.index).trim();\nconst after = text.slice(match.index + match[0].length).trim();\nconst afterParts = after.split(/\\s+/).filter(Boolean);\nconst beforeParts = before.split(/\\s+/).filter(Boolean);\nconst category = (afterParts[0] || beforeParts[beforeParts.length - 1] || 'other').toLowerCase();\nconst description = before || after || text;\nreturn [{\n  json: {\n    ...prev,\n    amount,\n    currency,\n    category,\n    description,\n  }\n}];"
+      },
+      "id": "code-parse",
+      "name": "Parse expense text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.budgetUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "allowEmpty",
+              "value": "true"
+            }
+          ]
+        }
+      },
+      "id": "http-get-budget",
+      "name": "Get monthly budget",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1660,
+        40
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const parsed = $('Parse expense text').first().json;\nconst budget = $input.first().json || {};\nconst monthlyBudget = Number(budget.monthlyBudget != null ? budget.monthlyBudget : parsed.monthlyBudget);\nconst spentPrev = Number(budget.spent || 0);\nconst byCategory = (budget.byCategory && typeof budget.byCategory === 'object') ? { ...budget.byCategory } : {};\nconst cat = parsed.category;\nbyCategory[cat] = Number(byCategory[cat] || 0) + parsed.amount;\nconst spent = spentPrev + parsed.amount;\nconst remaining = monthlyBudget - spent;\nconst patch = {\n  period: parsed.period,\n  currency: parsed.currency || parsed.defaultCurrency,\n  monthlyBudget,\n  spent,\n  byCategory,\n};\nconst line = `- ${parsed.description}: ${parsed.amount} ${parsed.currency} (${cat})`;\nreturn [{\n  json: {\n    ...parsed,\n    monthlyBudget,\n    spent,\n    remaining,\n    byCategory,\n    patch,\n    line,\n  }\n}];"
+      },
+      "id": "code-totals",
+      "name": "Compute totals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1900,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Compute totals').item.json.budgetUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.patch) }}"
+      },
+      "id": "http-patch-budget",
+      "name": "Patch monthly budget",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2140,
+        40
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Compute totals').item.json.memoryUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "http-get-mem",
+      "name": "Get monthly summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2380,
+        40
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-mem-cond",
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 200
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-mem",
+      "name": "Summary exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2620,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Compute totals').item.json.memoryEditUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ operation: 'append', newText: '\\n' + $('Compute totals').item.json.line + '\\n' }) }}"
+      },
+      "id": "http-mem-append",
+      "name": "Append Memory summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        -80
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const t = $('Compute totals').first().json;\nconst markdown = `---\ntitle: ${t.period} expenses\nperiod: ${t.period}\n---\n\n# ${t.period} expenses\n\nPolicy: [[policies/expense-policy]]\n\nMonthly budget: ${t.monthlyBudget} ${t.currency}. Spent: ${t.spent}. Remaining: ${t.remaining}.\n\n${t.line}\n`;\nreturn [{ json: { ...t, markdown } }];"
+      },
+      "id": "code-md",
+      "name": "Build summary markdown",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $json.memoryUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "text/markdown"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/markdown",
+        "body": "={{ $json.markdown }}"
+      },
+      "id": "http-mem-put",
+      "name": "Create Memory summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3100,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Compute totals').item.json.shieldCompleteUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Shield-Token",
+              "value": "={{ $('Compute totals').item.json.shieldToken }}"
+            }
+          ]
+        }
+      },
+      "id": "http-complete",
+      "name": "Shield complete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3340,
+        40
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const t = $('Compute totals').first().json;\nconst remaining = t.remaining;\nconst reply = `Recorded ${t.amount} ${t.currency} for ${t.category} (${t.description}). Spent ${t.spent} of ${t.monthlyBudget} ${t.currency}. Remaining ${remaining} ${t.currency}.`;\nreturn [{ json: { ok: true, chatId: t.chatId, reply, remaining, spent: t.spent, duplicate: false } }];"
+      },
+      "id": "code-reply",
+      "name": "Build reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3580,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.reply }}",
+        "additionalFields": {}
+      },
+      "id": "tg-reply",
+      "name": "Reply in Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3820,
+        40
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expense webhook": {
+      "main": [
+        [
+          {
+            "node": "Set Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Variables": {
+      "main": [
+        [
+          {
+            "node": "Normalize and encode URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize and encode URLs": {
+      "main": [
+        [
+          {
+            "node": "Shield acquire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shield acquire": {
+      "main": [
+        [
+          {
+            "node": "Read acquire result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read acquire result": {
+      "main": [
+        [
+          {
+            "node": "Lock acquired?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lock acquired?": {
+      "main": [
+        [
+          {
+            "node": "Parse expense text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Duplicate delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse expense text": {
+      "main": [
+        [
+          {
+            "node": "Get monthly budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get monthly budget": {
+      "main": [
+        [
+          {
+            "node": "Compute totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute totals": {
+      "main": [
+        [
+          {
+            "node": "Patch monthly budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Patch monthly budget": {
+      "main": [
+        [
+          {
+            "node": "Get monthly summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get monthly summary": {
+      "main": [
+        [
+          {
+            "node": "Summary exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary exists?": {
+      "main": [
+        [
+          {
+            "node": "Append Memory summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build summary markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Memory summary": {
+      "main": [
+        [
+          {
+            "node": "Shield complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build summary markdown": {
+      "main": [
+        [
+          {
+            "node": "Create Memory summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Memory summary": {
+      "main": [
+        [
+          {
+            "node": "Shield complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shield complete": {
+      "main": [
+        [
+          {
+            "node": "Build reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build reply": {
+      "main": [
+        [
+          {
+            "node": "Reply in Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate delivery": {
+      "main": [
+        [
+          {
+            "node": "Reply in Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Telegram or webhook text expenses (for example lunch 12.50 EUR food) update Ainoflow Storage monthly totals and a Memory summary, then reply with remaining budget. Shield helps prevent duplicate runs on retries. Sign up: https://www.ainoflow.io/signup?utm_source=n8n&utm_medium=template&utm_campaign=expense-tracker-no-ocr"
+  },
+  "tags": []
+}

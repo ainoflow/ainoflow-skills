@@ -1,0 +1,649 @@
+{
+  "name": "Ainoflow: agent handoff Storage queue",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Producer\n\nWebhook enqueues a task under `tasks/{id}` with `status: queued`.\n\nHeader Auth credential: `Ainoflow API`.\n\nSign up: https://www.ainoflow.io/signup?utm_source=n8n&utm_medium=template&utm_campaign=agent-handoff-storage-queue\n\nNative Memory node is not shipped yet; a native Memory node will follow. HTTP Request is used for Storage (community package 1.0.7 also has a native Storage node).",
+        "width": 420,
+        "height": 420
+      },
+      "id": "sticky-prod",
+      "name": "Producer",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Consumer\n\nEvery minute: list `prefix=tasks/` and `where=status:queued`, GET one item, PATCH claimed with If-Match, process, PATCH done.\n\n`412` on claim: another worker won. Skip.\n`409` on write: re-read and re-apply (lost race, not a failed If-Match).",
+        "width": 420,
+        "height": 360
+      },
+      "id": "sticky-cons",
+      "name": "Consumer",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ainoflow-handoff-enqueue",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "wh-prod",
+      "name": "Enqueue webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sc",
+              "name": "storageCategory",
+              "value": "handoff-queue",
+              "type": "string"
+            },
+            {
+              "id": "tp",
+              "name": "taskPrefix",
+              "value": "tasks/",
+              "type": "string"
+            },
+            {
+              "id": "sp",
+              "name": "scratchPrefix",
+              "value": "scratch/",
+              "type": "string"
+            },
+            {
+              "id": "ex",
+              "name": "scratchExpiresMs",
+              "value": "3600000",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "set-prod",
+      "name": "Producer Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const enc = (s) => encodeURIComponent(String(s));\nconst incoming = $input.first().json;\nconst body = incoming.body && typeof incoming.body === 'object' ? incoming.body : incoming;\nconst storageCategory = incoming.storageCategory || 'handoff-queue';\nconst taskPrefix = incoming.taskPrefix || 'tasks/';\nconst scratchPrefix = incoming.scratchPrefix || 'scratch/';\nconst scratchExpiresMs = Number(incoming.scratchExpiresMs || 3600000);\nconst taskId = String(body.id || body.taskId || Date.now().toString(36) + Math.random().toString(36).slice(2, 8));\nconst taskKey = `${taskPrefix}${taskId}`;\nconst scratchKey = `${scratchPrefix}${taskId}`;\nconst base = 'https://api.ainoflow.io';\nconst cat = enc(storageCategory);\nconst now = new Date().toISOString();\nconst task = {\n  status: 'queued',\n  type: 'handoff',\n  id: taskId,\n  title: body.title || 'untitled',\n  payload: body.payload || body,\n  createdAt: now,\n};\nconst scratch = { taskId, stage: 'enqueued', updatedAt: now };\nreturn [{\n  json: {\n    storageCategory,\n    taskId,\n    taskKey,\n    scratchKey,\n    scratchExpiresMs,\n    task,\n    scratch,\n    putTaskUrl: `${base}/api/v1/storage/json/${cat}/${enc(taskKey)}`,\n    putScratchUrl: `${base}/api/v1/storage/json/${cat}/${enc(scratchKey)}`,\n  }\n}];"
+      },
+      "id": "code-task",
+      "name": "Build task record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $json.putTaskUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.task) }}"
+      },
+      "id": "http-put-task",
+      "name": "Put queued task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Build task record').item.json.putScratchUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "expiresMs",
+              "value": "={{ String($('Build task record').item.json.scratchExpiresMs) }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Build task record').item.json.scratch) }}"
+      },
+      "id": "http-put-scratch",
+      "name": "Put scratch with TTL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "sched",
+      "name": "Every minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -40,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sc2",
+              "name": "storageCategory",
+              "value": "handoff-queue",
+              "type": "string"
+            },
+            {
+              "id": "tp2",
+              "name": "taskPrefix",
+              "value": "tasks/",
+              "type": "string"
+            },
+            {
+              "id": "sp2",
+              "name": "scratchPrefix",
+              "value": "scratch/",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "set-cons",
+      "name": "Consumer Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const enc = (s) => encodeURIComponent(String(s));\nconst incoming = $input.first().json;\nconst storageCategory = incoming.storageCategory || 'handoff-queue';\nconst taskPrefix = incoming.taskPrefix || 'tasks/';\nconst scratchPrefix = incoming.scratchPrefix || 'scratch/';\nconst base = 'https://api.ainoflow.io';\nconst cat = enc(storageCategory);\nconst listUrl = `${base}/api/v1/storage/json/${cat}?prefix=${enc(taskPrefix)}&where=${enc('status:queued')}`;\nreturn [{ json: { storageCategory, taskPrefix, scratchPrefix, listUrl, catEnc: cat, base } }];"
+      },
+      "id": "code-list-url",
+      "name": "Build list URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.listUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "http-list",
+      "name": "List queued tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        640
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Build list URL').first().json;\nconst raw = $input.first().json;\nconst items = Array.isArray(raw) ? raw : (raw.items || []);\nif (!items.length) {\n  return [];\n}\nconst first = items[0];\nconst key = first.key;\nconst enc = (s) => encodeURIComponent(String(s));\nconst itemUrl = `${ctx.base}/api/v1/storage/json/${ctx.catEnc}/${enc(key)}`;\nreturn [{ json: { ...ctx, key, itemUrl, listed: first } }];"
+      },
+      "id": "code-pick",
+      "name": "Pick first queued task",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.itemUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "http-get-item",
+      "name": "Get task for ETag",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1160,
+        640
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Pick first queued task').first().json;\nconst res = $input.first().json;\nconst statusCode = res.statusCode || 200;\nif (statusCode !== 200) {\n  return [];\n}\nconst headers = res.headers || {};\nlet etag = headers.etag || headers.ETag || '';\nif (typeof etag !== 'string') etag = '';\netag = etag.trim();\nif (etag && !etag.startsWith('\"') && !etag.startsWith(\"W/\")) {\n  etag = `\"${etag}\"`;\n}\nconst body = res.body !== undefined ? res.body : res;\nconst itemUrl = prev.itemUrl;\nreturn [{ json: { ...prev, etag, taskBody: body, itemUrl, statusCode } }];"
+      },
+      "id": "code-etag",
+      "name": "Normalize ETag",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $json.itemUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "If-Match",
+              "value": "={{ $json.etag }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: \"claimed\", claimedAt: new Date().toISOString(), claimedBy: \"n8n-consumer\" }) }}"
+      },
+      "id": "http-claim",
+      "name": "Claim with If-Match",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1640,
+        640
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-claimed-cond",
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 200
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-claimed",
+      "name": "Claim succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1880,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Normalize ETag').first().json;\nconst claim = $input.first().json;\nconst headers = claim.headers || {};\nlet etag = headers.etag || headers.ETag || prev.etag;\nif (typeof etag !== 'string') etag = String(etag || '');\netag = etag.trim();\nif (etag && !etag.startsWith('\"') && !etag.startsWith(\"W/\")) {\n  etag = `\"${etag}\"`;\n}\nreturn [{\n  json: {\n    ...prev,\n    etag,\n    processedAt: new Date().toISOString(),\n    result: { ok: true, note: 'Replace this stub with your worker logic.' },\n  }\n}];"
+      },
+      "id": "code-process",
+      "name": "Process task stub",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $json.itemUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "If-Match",
+              "value": "={{ $json.etag }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: \"done\", completedAt: $json.processedAt, result: $json.result }) }}"
+      },
+      "id": "http-done",
+      "name": "Patch status done",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2360,
+        540
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $('Claim with If-Match').first().json;\nreturn [{\n  json: {\n    ok: false,\n    reason: 'claim_precondition',\n    statusCode: res.statusCode,\n    message: 'If-Match did not hold (412) or the write lost a race. Skip this item.',\n  }\n}];"
+      },
+      "id": "code-skip",
+      "name": "Skip lost claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        760
+      ]
+    }
+  ],
+  "connections": {
+    "Enqueue webhook": {
+      "main": [
+        [
+          {
+            "node": "Producer Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Producer Config": {
+      "main": [
+        [
+          {
+            "node": "Build task record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build task record": {
+      "main": [
+        [
+          {
+            "node": "Put queued task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Put queued task": {
+      "main": [
+        [
+          {
+            "node": "Put scratch with TTL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Consumer Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consumer Config": {
+      "main": [
+        [
+          {
+            "node": "Build list URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build list URL": {
+      "main": [
+        [
+          {
+            "node": "List queued tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List queued tasks": {
+      "main": [
+        [
+          {
+            "node": "Pick first queued task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick first queued task": {
+      "main": [
+        [
+          {
+            "node": "Get task for ETag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get task for ETag": {
+      "main": [
+        [
+          {
+            "node": "Normalize ETag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize ETag": {
+      "main": [
+        [
+          {
+            "node": "Claim with If-Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim with If-Match": {
+      "main": [
+        [
+          {
+            "node": "Claim succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Process task stub",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip lost claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process task stub": {
+      "main": [
+        [
+          {
+            "node": "Patch status done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Producer writes queued task JSON to Ainoflow Storage; consumer lists by prefix and status, claims with If-Match, then patches done. Optional TTL on scratch keys. Sign up: https://www.ainoflow.io/signup?utm_source=n8n&utm_medium=template&utm_campaign=agent-handoff-storage-queue"
+  },
+  "tags": []
+}
