@@ -1,0 +1,17 @@
+name: n8n templates static
+
+on:
+  pull_request:
+  push:
+    paths:
+      - "n8n-templates/**"
+      - ".github/workflows/n8n-templates-static.yml"
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Static validate
+        run: bash n8n-templates/validate.sh static all

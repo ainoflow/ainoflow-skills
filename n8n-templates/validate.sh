@@ -57,11 +57,35 @@ enc() {
   jq -nr --arg s "$1" '$s|@uri'
 }
 
-# --- static ---
+KEY_LIKE='sk-[A-Za-z0-9]{8,}|aino_[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{20,}'
 
 check_workflow_json() {
   local file="$1"
   jq empty "${file}" || fail "${file}: invalid JSON"
+
+  jq -e 'type == "object"' "${file}" >/dev/null || fail "${file}: root must be an object"
+  jq -e '.nodes | type == "array" and length > 0' "${file}" >/dev/null \
+    || fail "${file}: nodes must be a non-empty array"
+  jq -e '.connections | type == "object" and (keys | length) > 0' "${file}" >/dev/null \
+    || fail "${file}: connections must be a non-empty object"
+
+  if jq -e '[.nodes[]? | select(has("webhookId"))] | length > 0' "${file}" >/dev/null; then
+    fail "${file}: inline webhookId must be stripped"
+  fi
+
+  local missing
+  missing=$(jq -r '
+    . as $wf
+    | ($wf.nodes | map(.name)) as $names
+    | [
+        ($wf.connections | keys[] | select(($names | index(.)) | not)),
+        ($wf.connections | .. | objects | select(has("node")) | .node | select(($names | index(.)) | not))
+      ] | unique | .[]
+  ' "${file}")
+  if [ -n "${missing}" ]; then
+    echo "${missing}" >&2
+    fail "${file}: connections reference missing node names"
+  fi
 
   if grep -q "Bearer" "${file}"; then
     fail "${file}: contains 'Bearer'"
@@ -81,11 +105,18 @@ check_workflow_json() {
     fail "${file}: meta.instanceId must be stripped"
   fi
 
-  if grep -Eiq 'sk-[A-Za-z0-9]{8,}|aino_[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{20,}' "${file}"; then
+  if grep -Eiq "${KEY_LIKE}" "${file}"; then
     fail "${file}: API-key-looking string"
   fi
 
-  pass "${file}: json, no Bearer, no credential id, no key-like secrets"
+  pass "${file}: json, structure, no Bearer, no credential id, no key-like secrets"
+}
+
+check_readme_secrets() {
+  local file="$1"
+  if grep -Eiq "${KEY_LIKE}" "${file}"; then
+    fail "${file}: API-key-looking string"
+  fi
 }
 
 check_added_file_prose() {
@@ -101,6 +132,12 @@ check_added_file_prose() {
   fi
   if grep -Eiq 'gdpr' "${file}"; then
     fail "${file}: forbidden GDPR claim"
+  fi
+  if grep -Eiq 'native memory node will follow' "${file}"; then
+    fail "${file}: do not promise a native Memory node"
+  fi
+  if grep -Eiq 'project isolation|per-agent access|client portal|security boundar' "${file}"; then
+    fail "${file}: isolation wording is not allowed"
   fi
 
   if grep -n -E 'OCR' "${file}" >/dev/null; then
@@ -118,19 +155,24 @@ check_added_file_prose() {
 }
 
 run_static() {
-  local slug file
+  local slug file readme
   for slug in "${SELECTED[@]}"; do
     file="${TEMPLATES_DIR}/${slug}/workflow.json"
+    readme="${TEMPLATES_DIR}/${slug}/README.md"
     [ -f "${file}" ] || fail "missing ${file}"
+    [ -f "${readme}" ] || fail "missing ${readme}"
     check_workflow_json "${file}"
+    check_readme_secrets "${readme}"
   done
 
-  # Prose rules on README and workflow JSON only (this script holds the grep
-  # patterns and would otherwise match itself).
   local f
   while IFS= read -r f; do
     check_added_file_prose "${f}"
   done < <(find "${TEMPLATES_DIR}" -type f \( -name 'README.md' -o -name 'workflow.json' \))
+
+  if [ -f "${TEMPLATES_DIR}/README.md" ]; then
+    check_readme_secrets "${TEMPLATES_DIR}/README.md"
+  fi
 
   pass "static checks passed for: ${SELECTED[*]}"
 }
@@ -140,6 +182,7 @@ run_static() {
 RESPONSE_BODY=""
 RESPONSE_CODE=""
 RESPONSE_HEADERS=""
+CLEANUP_FAILED=0
 
 ainoflow_request() {
   local method="$1"
@@ -148,7 +191,6 @@ ainoflow_request() {
   local body_file hdr_file
   body_file=$(mktemp)
   hdr_file=$(mktemp)
-  # The key is only passed to curl as a header; it is never echoed.
   RESPONSE_CODE=$(curl -sS -D "${hdr_file}" -o "${body_file}" -w "%{http_code}" \
     -X "${method}" "${url}" \
     -H "Authorization: Bearer ${AINOFLOW_API_KEY}" \
@@ -198,42 +240,59 @@ CREATED_STORAGE=()
 CREATED_SHIELD=()
 CREATED_GUARD=()
 
+cleanup_one() {
+  local label="$1"
+  local method="$2"
+  local url="$3"
+  ainoflow_request "${method}" "${url}"
+  case "${RESPONSE_CODE}" in
+    200|404)
+      pass "cleanup ${label}: HTTP ${RESPONSE_CODE}"
+      ;;
+    *)
+      echo "cleanup ${label}: unexpected HTTP ${RESPONSE_CODE}" >&2
+      CLEANUP_FAILED=1
+      ;;
+  esac
+}
+
 cleanup_live() {
   local item cat key
   for item in "${CREATED_MEMORY[@]+"${CREATED_MEMORY[@]}"}"; do
     cat="${item%%|*}"
     key="${item#*|}"
-    curl -sS -o /dev/null -w "" -X DELETE \
-      "${API_HOST}/api/v1/memory/$(enc "${cat}")/$(enc "${key}")" \
-      -H "Authorization: Bearer ${AINOFLOW_API_KEY}" || true
+    cleanup_one "memory ${cat}/${key}" DELETE \
+      "${API_HOST}/api/v1/memory/$(enc "${cat}")/$(enc "${key}")"
   done
   for item in "${CREATED_STORAGE[@]+"${CREATED_STORAGE[@]}"}"; do
     cat="${item%%|*}"
     key="${item#*|}"
-    curl -sS -o /dev/null -w "" -X DELETE \
-      "${API_HOST}/api/v1/storage/json/$(enc "${cat}")/$(enc "${key}")" \
-      -H "Authorization: Bearer ${AINOFLOW_API_KEY}" || true
+    cleanup_one "storage ${cat}/${key}" DELETE \
+      "${API_HOST}/api/v1/storage/json/$(enc "${cat}")/$(enc "${key}")"
   done
   for item in "${CREATED_SHIELD[@]+"${CREATED_SHIELD[@]}"}"; do
-    curl -sS -o /dev/null -w "" -X DELETE \
-      "${API_HOST}/api/v1/shield/$(enc "${item}")" \
-      -H "Authorization: Bearer ${AINOFLOW_API_KEY}" || true
+    cleanup_one "shield ${item}" DELETE \
+      "${API_HOST}/api/v1/shield/$(enc "${item}")"
   done
   for item in "${CREATED_GUARD[@]+"${CREATED_GUARD[@]}"}"; do
-    curl -sS -o /dev/null -w "" -X DELETE \
-      "${API_HOST}/api/v1/guard/$(enc "${item}")/policies" \
-      -H "Authorization: Bearer ${AINOFLOW_API_KEY}" || true
+    cleanup_one "guard ${item}" DELETE \
+      "${API_HOST}/api/v1/guard/$(enc "${item}")/policies"
   done
+  if [ "${CLEANUP_FAILED}" -ne 0 ]; then
+    fail "cleanup reported unexpected HTTP status (see above)"
+  fi
 }
 
 live_ai_agent_shared_memory() {
   local prefix="$1"
   local cat="${prefix}-notes"
+  local brief_key="notes/brief-smoke"
   local key="notes/session-smoke"
   local guard_key="${prefix}-llm"
   local md
 
   CREATED_GUARD+=("${guard_key}")
+  CREATED_MEMORY+=("${cat}|${brief_key}")
   CREATED_MEMORY+=("${cat}|${key}")
 
   ainoflow_request POST \
@@ -241,28 +300,39 @@ live_ai_agent_shared_memory() {
   assert_code "200" "guard counter"
   assert_json '.allowed == true and .verdict == "allow"' "guard allowed"
 
-  md=$'---\ntitle: Smoke session\ntags: [n8n, smoke]\n---\n\n# Smoke session\n\nNote for [[notes/session-smoke]].\n'
-  ainoflow_request PUT \
+  md=$'# Brief smoke\n\nShared brief for the session note.\n'
+  ainoflow_request POST \
+    "${API_HOST}/api/v1/memory/$(enc "${cat}")/$(enc "${brief_key}")" \
+    -H "Content-Type: text/markdown" \
+    --data-binary "${md}"
+  assert_code "201" "memory POST brief"
+
+  md=$'---\ntitle: Smoke session\ntags: [n8n, smoke]\n---\n\n# Smoke session\n\nRelated: [[notes/brief-smoke]].\n'
+  ainoflow_request POST \
     "${API_HOST}/api/v1/memory/$(enc "${cat}")/$(enc "${key}")" \
     -H "Content-Type: text/markdown" \
     --data-binary "${md}"
-  assert_code "200|201" "memory PUT"
-  assert_json '.key == "notes/session-smoke" and .version != null and .etag != null' "memory PUT fields"
+  assert_code "201" "memory POST session"
+  assert_json '.key == "notes/session-smoke" and .version != null and .etag != null' "memory POST fields"
 
   ainoflow_request POST \
-    "${API_HOST}/api/v1/memory/$(enc "${cat}")/search" \
+    "${API_HOST}/api/v1/memory/$(enc "${cat}")/$(enc "${key}")" \
+    -H "Content-Type: text/markdown" \
+    --data-binary "${md}"
+  assert_code "409" "memory POST duplicate address"
+
+  ainoflow_request POST \
+    "${API_HOST}/api/v1/memory/$(enc "${cat}")/search?aggregate=true" \
     -H "Content-Type: application/json" \
     --data '{"q":"smoke session","sort":"blended","limit":5,"prefix":"notes/"}'
   assert_code "200" "memory search"
-  if ! printf '%s' "${RESPONSE_BODY}" | jq -e 'type == "array" or has("items")' >/dev/null; then
-    fail "memory search: expected array or {items}"
-  fi
+  assert_json 'has("items")' "memory search aggregate items"
 
   ainoflow_request GET \
     "${API_HOST}/api/v1/memory/$(enc "${cat}")/$(enc "${key}")"
   assert_code "200" "memory GET"
-  printf '%s' "${RESPONSE_BODY}" | grep -q '\[\[notes/session-smoke\]\]' \
-    || fail "memory GET: missing wiki-link"
+  printf '%s' "${RESPONSE_BODY}" | grep -q '\[\[notes/brief-smoke\]\]' \
+    || fail "memory GET: missing wiki-link to related note"
 
   ainoflow_request POST \
     "${API_HOST}/api/v1/memory/$(enc "${cat}")/$(enc "${key}")/edit" \
@@ -297,11 +367,11 @@ live_agent_handoff_storage_queue() {
   assert_json '.key == "scratch/smoke-1"' "storage PUT scratch fields"
 
   ainoflow_request GET \
-    "${API_HOST}/api/v1/storage/json/$(enc "${cat}")?prefix=$(enc "tasks/")&where=$(enc "status:queued")"
+    "${API_HOST}/api/v1/storage/json/$(enc "${cat}")?prefix=$(enc "tasks/")&where=$(enc "status:queued")&aggregate=true"
   assert_code "200" "storage list queued"
+  assert_json 'has("items")' "storage list aggregate items"
   if ! printf '%s' "${RESPONSE_BODY}" | jq -e '
-      (if type == "array" then . else .items end)
-      | map(.key) | index("tasks/smoke-1") != null
+      .items | map(.key) | index("tasks/smoke-1") != null
     ' >/dev/null; then
     fail "storage list: missing tasks/smoke-1"
   fi
@@ -339,9 +409,10 @@ live_expense_tracker_no_ocr() {
   local cat="${prefix}-expenses"
   local budget_key="budget/2026-12"
   local summary_key="summaries/2026-12"
-  local shield_key="${prefix}-msg-smoke-1"
+  local shield_key="${prefix}-telegram-1-smoke-1"
   local token
   local md
+  local etag
 
   CREATED_SHIELD+=("${shield_key}")
   CREATED_STORAGE+=("${cat}|${budget_key}")
@@ -367,15 +438,28 @@ live_expense_tracker_no_ocr() {
     "${API_HOST}/api/v1/storage/json/$(enc "${cat}")/$(enc "${budget_key}")" \
     -H "Content-Type: application/json" \
     --data '{"period":"2026-12","currency":"EUR","monthlyBudget":500,"spent":12.5,"byCategory":{"food":12.5}}'
-  assert_code "200|201" "storage PATCH budget"
+  assert_code "200|201" "storage PATCH budget create"
   assert_json '.key == "budget/2026-12"' "storage PATCH budget key"
 
+  ainoflow_request GET \
+    "${API_HOST}/api/v1/storage/json/$(enc "${cat}")/$(enc "${budget_key}")"
+  assert_code "200" "storage GET budget after create"
+  etag=$(header_value ETag)
+  [ -n "${etag}" ] || fail "storage GET budget: missing ETag"
+
+  ainoflow_request PATCH \
+    "${API_HOST}/api/v1/storage/json/$(enc "${cat}")/$(enc "${budget_key}")" \
+    -H "Content-Type: application/json" \
+    -H "If-Match: ${etag}" \
+    --data '{"spent":25,"byCategory":{"food":25}}'
+  assert_code "200" "storage PATCH budget If-Match"
+
   md=$'---\ntitle: 2026-12 expenses\nperiod: 2026-12\n---\n\n# 2026-12 expenses\n\n- lunch: 12.5 EUR (food)\n'
-  ainoflow_request PUT \
+  ainoflow_request POST \
     "${API_HOST}/api/v1/memory/$(enc "${cat}")/$(enc "${summary_key}")" \
     -H "Content-Type: text/markdown" \
     --data-binary "${md}"
-  assert_code "200|201" "memory PUT summary"
+  assert_code "201" "memory POST summary"
 
   ainoflow_request PUT \
     "${API_HOST}/api/v1/shield/$(enc "${shield_key}")/complete" \
@@ -386,12 +470,16 @@ live_expense_tracker_no_ocr() {
 
 run_live() {
   : "${AINOFLOW_API_KEY:?set AINOFLOW_API_KEY (the script never prints it)}"
-  local prefix="${AINOFLOW_TEST_PREFIX:-n8n-template-smoke}"
+  local base_prefix="${AINOFLOW_TEST_PREFIX:-n8n-template-smoke}"
+  local run_id
+  run_id="$(date -u +%Y%m%d%H%M%S)-${RANDOM}"
+  local prefix="${base_prefix}-${run_id}"
+  echo "LIVE prefix=${prefix} (unique run suffix; does not reuse fixed names)"
   trap cleanup_live EXIT
 
   local slug
   for slug in "${SELECTED[@]}"; do
-    echo "LIVE ${slug} (prefix=${prefix})"
+    echo "LIVE ${slug}"
     case "${slug}" in
       ai-agent-shared-memory) live_ai_agent_shared_memory "${prefix}" ;;
       agent-handoff-storage-queue) live_agent_handoff_storage_queue "${prefix}" ;;

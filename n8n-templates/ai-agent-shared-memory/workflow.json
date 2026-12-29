@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Ainoflow shared Memory\n\n1. Header Auth credential named `Ainoflow API` (see README).\n2. OpenAI credential named `OpenAI` (or swap the model node).\n3. Set Variables: memoryCategory, noteKeyPrefix, guardKey.\n4. Disable Chat or Webhook so one trigger is active.\n\nMCP (same Memory): https://mcp.ainoflow.io/mcp/v1/memory\n\nNative Memory node is not shipped yet; HTTP Request nodes are used. A native Memory node will follow.\n\nSign up: https://www.ainoflow.io/signup?utm_source=n8n&utm_medium=template&utm_campaign=ai-agent-shared-memory",
+        "content": "## Ainoflow shared Memory\n\n1. Header Auth `Ainoflow API` for REST calls (see README).\n2. Header Auth `Webhook Auth` on the webhook (required if you activate it).\n3. OpenAI credential named `OpenAI` (or swap the model node).\n4. Set Variables: memoryCategory, noteKeyPrefix, guardKey.\n5. Disable Chat or Webhook so one trigger is active.\n\nMCP (same Memory): https://mcp.ainoflow.io/mcp/v1/memory\n\nn8n calls Memory via HTTP Request nodes.\n\nSign up: https://www.ainoflow.io/signup?utm_source=n8n&utm_medium=template&utm_campaign=ai-agent-shared-memory",
         "width": 420,
         "height": 520
       },
@@ -33,6 +33,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "ainoflow-shared-memory",
+        "authentication": "headerAuth",
         "responseMode": "lastNode",
         "options": {}
       },
@@ -43,7 +44,12 @@
       "position": [
         -40,
         220
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Webhook Auth"
+        }
+      }
     },
     {
       "parameters": {
@@ -95,7 +101,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const enc = (s) => encodeURIComponent(String(s));\nconst incoming = $input.first().json;\nconst chatInput = String(\n  incoming.chatInput || incoming.message || (incoming.body && incoming.body.message) || incoming.text || ''\n).trim();\nconst sessionId = String(\n  incoming.sessionId || (incoming.body && incoming.body.sessionId) || 'default'\n).replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 63) || 'default';\nconst memoryCategory = incoming.memoryCategory || 'agent-notes';\nconst noteKeyPrefix = incoming.noteKeyPrefix || 'notes/';\nconst guardKey = incoming.guardKey || 'n8n-agent-llm';\nconst noteKey = `${noteKeyPrefix}session-${sessionId}`;\nconst base = 'https://api.ainoflow.io';\nreturn [{\n  json: {\n    chatInput,\n    sessionId,\n    memoryCategory,\n    noteKeyPrefix,\n    guardKey,\n    noteKey,\n    guardRateMax: incoming.guardRateMax || 60,\n    guardRateWindow: incoming.guardRateWindow || 3600,\n    guardUrl: `${base}/api/v1/guard/${enc(guardKey)}/counter`,\n    searchUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/search`,\n    writeUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/${enc(noteKey)}`,\n    editUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/${enc(noteKey)}/edit`,\n  }\n}];"
+        "jsCode": "const enc = (s) => encodeURIComponent(String(s));\nconst incoming = $input.first().json;\nconst chatInput = String(\n  incoming.chatInput || incoming.message || (incoming.body && incoming.body.message) || incoming.text || ''\n).trim();\nconst sessionId = String(\n  incoming.sessionId || (incoming.body && incoming.body.sessionId) || 'default'\n).replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 63) || 'default';\nconst memoryCategory = incoming.memoryCategory || 'agent-notes';\nconst noteKeyPrefix = incoming.noteKeyPrefix || 'notes/';\nconst guardKey = incoming.guardKey || 'n8n-agent-llm';\nconst noteKey = `${noteKeyPrefix}session-${sessionId}`;\nconst searchQ = (chatInput || 'notes').slice(0, 1024);\nconst base = 'https://api.ainoflow.io';\nreturn [{\n  json: {\n    chatInput,\n    searchQ,\n    sessionId,\n    memoryCategory,\n    noteKeyPrefix,\n    guardKey,\n    noteKey,\n    guardRateMax: incoming.guardRateMax || 60,\n    guardRateWindow: incoming.guardRateWindow || 3600,\n    guardUrl: `${base}/api/v1/guard/${enc(guardKey)}/counter`,\n    searchUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/search`,\n    writeUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/${enc(noteKey)}`,\n    editUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/${enc(noteKey)}/edit`,\n  }\n}];"
       },
       "id": "code-urls",
       "name": "Normalize and encode URLs",
@@ -186,7 +192,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const g = $input.first().json;\nreturn [{\n  json: {\n    ok: false,\n    reason: 'guard_limit',\n    verdict: g.verdict || 'deny',\n    retryAfter: g.retryAfter,\n    message: 'LLM rate or concurrency limit reached. Retry later.',\n  }\n}];"
+        "jsCode": "const g = $input.first().json;\nif (g.type || g.code === 'CONFLICT' || g.status === 409) {\n  throw new Error('Guard policy mismatch (HTTP 409). The stored rate policy differs from rateMax/rateWindow. Omit those query params, match the stored policy, or pass allowPolicyOverwrite=true.');\n}\nreturn [{\n  json: {\n    ok: false,\n    reason: 'guard_limit',\n    verdict: g.verdict || 'deny',\n    retryAfter: g.retryAfter,\n    message: 'LLM rate limit reached. Retry later.',\n  }\n}];"
       },
       "id": "code-denied",
       "name": "Guard denied",
@@ -204,6 +210,15 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "aggregate",
+              "value": "true"
+            }
+          ]
+        },
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -215,7 +230,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ q: $('Normalize and encode URLs').item.json.chatInput || 'notes', sort: 'blended', limit: 5, prefix: $('Normalize and encode URLs').item.json.noteKeyPrefix }) }}"
+        "jsonBody": "={{ JSON.stringify({ q: $('Normalize and encode URLs').item.json.searchQ, sort: 'blended', limit: 5, prefix: $('Normalize and encode URLs').item.json.noteKeyPrefix }) }}"
       },
       "id": "http-search",
       "name": "Search Memory",
@@ -233,7 +248,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const prev = $('Normalize and encode URLs').first().json;\nconst raw = $input.first().json;\nconst hits = Array.isArray(raw) ? raw : (raw.items || []);\nconst lines = hits.map((h) => {\n  const key = h.key || '';\n  const title = h.title || key;\n  const snippet = h.snippet || '';\n  return `- ${key}: ${title} | ${snippet}`;\n});\nreturn [{\n  json: {\n    ...prev,\n    hits,\n    hitCount: hits.length,\n    memoryHits: lines.join('\\n') || '(no matching notes yet)',\n  }\n}];"
+        "jsCode": "const prev = $('Normalize and encode URLs').first().json;\nconst first = $input.first().json;\nconst all = $input.all().map((i) => i.json);\nlet hits = [];\nif (first && Array.isArray(first.items)) {\n  hits = first.items;\n} else if (Array.isArray(first)) {\n  hits = first;\n} else if (all.length && all.every((j) => j && typeof j.key === 'string')) {\n  hits = all;\n}\nconst lines = hits.map((h) => `- ${h.key}: ${h.title || h.key} | ${h.snippet || ''}`);\nconst top = hits[0];\nconst enc = (s) => encodeURIComponent(String(s));\nconst topUrl = top\n  ? `https://api.ainoflow.io/api/v1/memory/${enc(prev.memoryCategory)}/${enc(top.key)}`\n  : '';\nconst relatedKeys = hits.map((h) => h.key).filter((k) => k && k !== prev.noteKey);\nreturn [{\n  json: {\n    ...prev,\n    hits,\n    hitCount: hits.length,\n    hasTopHit: Boolean(top),\n    topKey: top ? top.key : '',\n    topUrl,\n    relatedKeys,\n    memoryHits: lines.join('\\n') || '(no matching notes yet)',\n  }\n}];"
       },
       "id": "code-hits",
       "name": "Prepare search hits",
@@ -246,10 +261,86 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-top-cond",
+              "leftValue": "={{ $json.hasTopHit }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-top",
+      "name": "Has top hit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.topUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "http-read-top",
+      "name": "Read top Memory hit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1900,
+        -120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Prepare search hits').first().json;\nconst res = $input.first().json;\nconst code = res.statusCode || 0;\nlet extra = '';\nif (code === 200) {\n  const body = res.body !== undefined ? res.body : res;\n  extra = `\\n\\nTop hit ${prev.topKey} (full markdown):\\n${String(body).slice(0, 4000)}`;\n}\nreturn [{ json: { ...prev, memoryHits: prev.memoryHits + extra } }];"
+      },
+      "id": "code-merge-top",
+      "name": "Merge top hit body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2140,
+        -120
+      ]
+    },
+    {
+      "parameters": {
         "promptType": "define",
         "text": "={{ $json.chatInput }}",
         "options": {
-          "systemMessage": "=You are an assistant with persistent Ainoflow Memory. Recalled notes (search snippets, not full bodies):\n{{ $json.memoryHits }}\n\nAnswer the user using those notes when they help. When you refer to a stored note, mention its key so the write-back can add [[wiki-links]]. Do not invent keys."
+          "systemMessage": "=You are an assistant with persistent Ainoflow Memory. Recalled notes (search snippets, plus a full body when a top hit was read):\n{{ $json.memoryHits }}\n\nAnswer the user using those notes when they help. When you refer to a stored note, mention its existing key (never invent keys, and do not treat the current session note as a related page)."
         }
       },
       "id": "ai-agent",
@@ -257,7 +348,7 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 1.8,
       "position": [
-        1660,
+        2380,
         0
       ]
     },
@@ -275,8 +366,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        1660,
-        240
+        2380,
+        260
       ],
       "credentials": {
         "openAiApi": {
@@ -286,14 +377,14 @@
     },
     {
       "parameters": {
-        "jsCode": "const ctx = $('Prepare search hits').first().json;\nconst agent = $input.first().json;\nconst answer = String(agent.output || agent.text || '').trim();\nconst ts = new Date().toISOString();\nconst userLine = ctx.chatInput.replace(/\\n/g, ' ').slice(0, 2000);\nconst agentLine = answer.replace(/\\n/g, ' ').slice(0, 4000);\nconst appendText = `\\n\\n## ${ts}\\n\\nUser: ${userLine}\\n\\nAgent: ${agentLine}\\n\\nSee [[${ctx.noteKey}]].\\n`;\nconst markdown = `---\ntitle: Session ${ctx.sessionId}\ntags: [n8n, agent]\n---\n\n# Session ${ctx.sessionId}\n\nShared Ainoflow Memory note for this n8n session. Readable from Claude Code, Cursor, and other MCP-capable agents via the Memory MCP endpoint.\n${appendText}`;\nreturn [{\n  json: {\n    ...ctx,\n    answer,\n    appendText,\n    markdown,\n  }\n}];"
+        "jsCode": "const ctx = $('Prepare search hits').first().json;\nconst merged = $input.first().json;\nconst agent = $input.first().json;\nconst answer = String(agent.output || agent.text || '').trim();\nconst ts = new Date().toISOString();\nconst userLine = ctx.chatInput.replace(/\\n/g, ' ').slice(0, 2000);\nconst agentLine = answer.replace(/\\n/g, ' ').slice(0, 4000);\nconst related = (ctx.relatedKeys || []).slice(0, 8).map((k) => `[[${k}]]`).join(' ');\nconst relatedBlock = related ? `\\nRelated: ${related}\\n` : '\\n';\nconst appendText = `\\n\\n## ${ts}\\n\\nUser: ${userLine}\\n\\nAgent: ${agentLine}\\n${relatedBlock}`;\nconst markdown = `---\ntitle: Session ${ctx.sessionId}\ntags: [n8n, agent]\n---\n\n# Session ${ctx.sessionId}\n\nShared Ainoflow Memory note for this n8n session. Readable from Claude Code, Cursor, and other MCP-capable agents via the Memory MCP endpoint.\n${appendText}`;\nreturn [{\n  json: {\n    ...ctx,\n    memoryHits: merged.memoryHits || ctx.memoryHits,\n    answer,\n    appendText,\n    markdown,\n  }\n}];"
       },
       "id": "code-note",
       "name": "Build memory note",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1900,
+        2620,
         0
       ]
     },
@@ -318,7 +409,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2140,
+        2860,
         0
       ],
       "credentials": {
@@ -329,34 +420,68 @@
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
+        "rules": {
+          "values": [
             {
-              "id": "if-note-cond",
-              "leftValue": "={{ $json.statusCode }}",
-              "operator": {
-                "type": "number",
-                "operation": "equals"
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "switch-note-r0",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "rightValue": 200,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
               },
-              "rightValue": 200
+              "renameOutput": true,
+              "outputKey": "exists"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "switch-note-r1",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "rightValue": 404,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "missing"
             }
-          ],
-          "combinator": "and"
+          ]
         },
-        "options": {}
+        "options": {
+          "fallbackOutput": "extra"
+        }
       },
-      "id": "if-note",
-      "name": "Session note exists?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
+      "id": "switch-note",
+      "name": "Session note status",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
       "position": [
-        2380,
+        3100,
         0
       ]
     },
@@ -385,8 +510,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2620,
-        -80
+        3340,
+        -140
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -396,7 +521,7 @@
     },
     {
       "parameters": {
-        "method": "PUT",
+        "method": "POST",
         "url": "={{ $('Build memory note').item.json.writeUrl }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
@@ -415,19 +540,32 @@
         "rawContentType": "text/markdown",
         "body": "={{ $('Build memory note').item.json.markdown }}"
       },
-      "id": "http-put",
+      "id": "http-post",
       "name": "Create Memory note",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2620,
-        160
+        3340,
+        40
       ],
       "credentials": {
         "httpHeaderAuth": {
           "name": "Ainoflow API"
         }
       }
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\nconst code = res.statusCode;\nthrow new Error(`Memory GET HTTP ${code}; not creating, so an existing note is not replaced`);"
+      },
+      "id": "code-get-fail",
+      "name": "Memory GET failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3340,
+        220
+      ]
     },
     {
       "parameters": {
@@ -461,8 +599,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2860,
-        40
+        3580,
+        -40
       ]
     }
   ],
@@ -555,6 +693,46 @@
       "main": [
         [
           {
+            "node": "Has top hit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has top hit?": {
+      "main": [
+        [
+          {
+            "node": "Read top Memory hit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read top Memory hit": {
+      "main": [
+        [
+          {
+            "node": "Merge top hit body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge top hit body": {
+      "main": [
+        [
+          {
             "node": "AI Agent",
             "type": "main",
             "index": 0
@@ -588,14 +766,14 @@
       "main": [
         [
           {
-            "node": "Session note exists?",
+            "node": "Session note status",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Session note exists?": {
+    "Session note status": {
       "main": [
         [
           {
@@ -607,6 +785,13 @@
         [
           {
             "node": "Create Memory note",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Memory GET failed",
             "type": "main",
             "index": 0
           }

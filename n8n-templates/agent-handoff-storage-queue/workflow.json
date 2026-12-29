@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Producer\n\nWebhook enqueues a task under `tasks/{id}` with `status: queued`.\n\nHeader Auth credential: `Ainoflow API`.\n\nSign up: https://www.ainoflow.io/signup?utm_source=n8n&utm_medium=template&utm_campaign=agent-handoff-storage-queue\n\nNative Memory node is not shipped yet; a native Memory node will follow. HTTP Request is used for Storage (community package 1.0.7 also has a native Storage node).",
+        "content": "## Producer\n\nWebhook enqueues a task under `tasks/{id}` with `status: queued`.\nPUT is an upsert: reusing the same id overwrites the existing task.\n\nCredentials: `Ainoflow API` (REST) and `Webhook Auth` (webhook Header Auth).\n\nSign up: https://www.ainoflow.io/signup?utm_source=n8n&utm_medium=template&utm_campaign=agent-handoff-storage-queue\n\nn8n calls Storage via HTTP Request. Community package 1.0.7 also has a native Storage node.",
         "width": 420,
-        "height": 420
+        "height": 440
       },
       "id": "sticky-prod",
       "name": "Producer",
@@ -18,9 +18,9 @@
     },
     {
       "parameters": {
-        "content": "## Consumer\n\nEvery minute: list `prefix=tasks/` and `where=status:queued`, GET one item, PATCH claimed with If-Match, process, PATCH done.\n\n`412` on claim: another worker won. Skip.\n`409` on write: re-read and re-apply (lost race, not a failed If-Match).",
+        "content": "## Consumer\n\nEvery minute: list `prefix=tasks/` and `where=status:queued` with `aggregate=true`, GET one item, skip unless status is still queued, PATCH claimed with If-Match, process, PATCH done and check the HTTP status.\n\n`412` on claim: another worker won. Skip.\n`409` on write: re-read and re-apply (lost race, not a failed If-Match).",
         "width": 420,
-        "height": 360
+        "height": 380
       },
       "id": "sticky-cons",
       "name": "Consumer",
@@ -35,6 +35,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "ainoflow-handoff-enqueue",
+        "authentication": "headerAuth",
         "responseMode": "lastNode",
         "options": {}
       },
@@ -45,7 +46,12 @@
       "position": [
         -40,
         80
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Webhook Auth"
+        }
+      }
     },
     {
       "parameters": {
@@ -237,7 +243,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const enc = (s) => encodeURIComponent(String(s));\nconst incoming = $input.first().json;\nconst storageCategory = incoming.storageCategory || 'handoff-queue';\nconst taskPrefix = incoming.taskPrefix || 'tasks/';\nconst scratchPrefix = incoming.scratchPrefix || 'scratch/';\nconst base = 'https://api.ainoflow.io';\nconst cat = enc(storageCategory);\nconst listUrl = `${base}/api/v1/storage/json/${cat}?prefix=${enc(taskPrefix)}&where=${enc('status:queued')}`;\nreturn [{ json: { storageCategory, taskPrefix, scratchPrefix, listUrl, catEnc: cat, base } }];"
+        "jsCode": "const enc = (s) => encodeURIComponent(String(s));\nconst incoming = $input.first().json;\nconst storageCategory = incoming.storageCategory || 'handoff-queue';\nconst taskPrefix = incoming.taskPrefix || 'tasks/';\nconst scratchPrefix = incoming.scratchPrefix || 'scratch/';\nconst base = 'https://api.ainoflow.io';\nconst cat = enc(storageCategory);\nconst listUrl = `${base}/api/v1/storage/json/${cat}?prefix=${enc(taskPrefix)}&where=${enc('status:queued')}&aggregate=true`;\nreturn [{ json: { storageCategory, taskPrefix, scratchPrefix, listUrl, catEnc: cat, base } }];"
       },
       "id": "code-list-url",
       "name": "Build list URL",
@@ -272,7 +278,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const ctx = $('Build list URL').first().json;\nconst raw = $input.first().json;\nconst items = Array.isArray(raw) ? raw : (raw.items || []);\nif (!items.length) {\n  return [];\n}\nconst first = items[0];\nconst key = first.key;\nconst enc = (s) => encodeURIComponent(String(s));\nconst itemUrl = `${ctx.base}/api/v1/storage/json/${ctx.catEnc}/${enc(key)}`;\nreturn [{ json: { ...ctx, key, itemUrl, listed: first } }];"
+        "jsCode": "const ctx = $('Build list URL').first().json;\nconst first = $input.first().json;\nconst all = $input.all().map((i) => i.json);\nlet items = [];\nif (first && Array.isArray(first.items)) {\n  items = first.items;\n} else if (Array.isArray(first)) {\n  items = first;\n} else if (all.length && all.every((j) => j && typeof j.key === 'string')) {\n  items = all;\n}\nif (!items.length) {\n  return [];\n}\nconst row = items[0];\nconst key = row.key;\nconst enc = (s) => encodeURIComponent(String(s));\nconst itemUrl = `${ctx.base}/api/v1/storage/json/${ctx.catEnc}/${enc(key)}`;\nreturn [{ json: { ...ctx, key, itemUrl, listed: row } }];"
       },
       "id": "code-pick",
       "name": "Pick first queued task",
@@ -314,7 +320,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const prev = $('Pick first queued task').first().json;\nconst res = $input.first().json;\nconst statusCode = res.statusCode || 200;\nif (statusCode !== 200) {\n  return [];\n}\nconst headers = res.headers || {};\nlet etag = headers.etag || headers.ETag || '';\nif (typeof etag !== 'string') etag = '';\netag = etag.trim();\nif (etag && !etag.startsWith('\"') && !etag.startsWith(\"W/\")) {\n  etag = `\"${etag}\"`;\n}\nconst body = res.body !== undefined ? res.body : res;\nconst itemUrl = prev.itemUrl;\nreturn [{ json: { ...prev, etag, taskBody: body, itemUrl, statusCode } }];"
+        "jsCode": "const prev = $('Pick first queued task').first().json;\nconst res = $input.first().json;\nconst statusCode = res.statusCode || 0;\nif (statusCode !== 200) {\n  return [];\n}\nconst headers = res.headers || {};\nlet etag = headers.etag || headers.ETag || '';\nif (typeof etag !== 'string') etag = '';\netag = etag.trim();\nif (etag && !etag.startsWith('\"') && !etag.startsWith('W/')) {\n  etag = `\"${etag}\"`;\n}\nconst body = res.body !== undefined ? res.body : res;\nif (!body || body.status !== 'queued') {\n  return [];\n}\nreturn [{ json: { ...prev, etag, taskBody: body, itemUrl: prev.itemUrl, statusCode } }];"
       },
       "id": "code-etag",
       "name": "Normalize ETag",
@@ -372,32 +378,66 @@
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
+        "rules": {
+          "values": [
             {
-              "id": "if-claimed-cond",
-              "leftValue": "={{ $json.statusCode }}",
-              "operator": {
-                "type": "number",
-                "operation": "equals"
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "switch-claim-r0",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "rightValue": 200,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
               },
-              "rightValue": 200
+              "renameOutput": true,
+              "outputKey": "ok"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "switch-claim-r1",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "rightValue": 412,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lost"
             }
-          ],
-          "combinator": "and"
+          ]
         },
-        "options": {}
+        "options": {
+          "fallbackOutput": "extra"
+        }
       },
-      "id": "if-claimed",
-      "name": "Claim succeeded?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
+      "id": "switch-claim",
+      "name": "Claim status",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
       "position": [
         1880,
         640
@@ -405,7 +445,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const prev = $('Normalize ETag').first().json;\nconst claim = $input.first().json;\nconst headers = claim.headers || {};\nlet etag = headers.etag || headers.ETag || prev.etag;\nif (typeof etag !== 'string') etag = String(etag || '');\netag = etag.trim();\nif (etag && !etag.startsWith('\"') && !etag.startsWith(\"W/\")) {\n  etag = `\"${etag}\"`;\n}\nreturn [{\n  json: {\n    ...prev,\n    etag,\n    processedAt: new Date().toISOString(),\n    result: { ok: true, note: 'Replace this stub with your worker logic.' },\n  }\n}];"
+        "jsCode": "const prev = $('Normalize ETag').first().json;\nconst claim = $input.first().json;\nconst headers = claim.headers || {};\nlet etag = headers.etag || headers.ETag || prev.etag;\nif (typeof etag !== 'string') etag = String(etag || '');\netag = etag.trim();\nif (etag && !etag.startsWith('\"') && !etag.startsWith('W/')) {\n  etag = `\"${etag}\"`;\n}\nreturn [{\n  json: {\n    ...prev,\n    etag,\n    processedAt: new Date().toISOString(),\n    result: { ok: true, note: 'Replace this stub with your worker logic.' },\n  }\n}];"
       },
       "id": "code-process",
       "name": "Process task stub",
@@ -413,7 +453,7 @@
       "typeVersion": 2,
       "position": [
         2120,
-        540
+        500
       ]
     },
     {
@@ -453,7 +493,7 @@
       "typeVersion": 4.2,
       "position": [
         2360,
-        540
+        500
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -463,7 +503,20 @@
     },
     {
       "parameters": {
-        "jsCode": "const res = $('Claim with If-Match').first().json;\nreturn [{\n  json: {\n    ok: false,\n    reason: 'claim_precondition',\n    statusCode: res.statusCode,\n    message: 'If-Match did not hold (412) or the write lost a race. Skip this item.',\n  }\n}];"
+        "jsCode": "const res = $input.first().json;\nconst code = res.statusCode || 0;\nif (code !== 200) {\n  throw new Error(`PATCH done failed HTTP ${code}`);\n}\nreturn [{ json: { ok: true, statusCode: code } }];"
+      },
+      "id": "code-done-ok",
+      "name": "Check done status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $('Claim with If-Match').first().json;\nreturn [{\n  json: {\n    ok: false,\n    reason: 'claim_precondition',\n    statusCode: res.statusCode,\n    message: 'If-Match did not hold (412). Skip this item.',\n  }\n}];"
       },
       "id": "code-skip",
       "name": "Skip lost claim",
@@ -471,7 +524,20 @@
       "typeVersion": 2,
       "position": [
         2120,
-        760
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\nthrow new Error(`Claim PATCH HTTP ${res.statusCode}; not treating this as a lost claim`);"
+      },
+      "id": "code-claim-fail",
+      "name": "Claim failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        880
       ]
     }
   ],
@@ -601,14 +667,14 @@
       "main": [
         [
           {
-            "node": "Claim succeeded?",
+            "node": "Claim status",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Claim succeeded?": {
+    "Claim status": {
       "main": [
         [
           {
@@ -623,6 +689,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Claim failed",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -631,6 +704,17 @@
         [
           {
             "node": "Patch status done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Patch status done": {
+      "main": [
+        [
+          {
+            "node": "Check done status",
             "type": "main",
             "index": 0
           }

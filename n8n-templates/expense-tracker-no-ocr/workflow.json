@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Text expense tracker\n\nSend `lunch 12.50 EUR food` via Telegram or the webhook.\n\nCredentials: Header Auth `Ainoflow API`, optional Telegram `Telegram Bot`.\nDisable the trigger you do not use.\n\nShield acquire on message id helps prevent duplicate runs.\n\nNative Memory node is not shipped yet; a native Memory node will follow.\n\nSign up: https://www.ainoflow.io/signup?utm_source=n8n&utm_medium=template&utm_campaign=expense-tracker-no-ocr",
+        "content": "## Text expense tracker\n\nSend `lunch 12.50 EUR food` via Telegram or the webhook.\n\nCredentials: `Ainoflow API`, `Webhook Auth` (required if the webhook is active), optional `Telegram Bot`.\nDisable the trigger you do not use.\n\nShield acquire on source + chat id + message id helps prevent duplicate runs.\n\nn8n calls Memory, Storage, and Shield via HTTP Request.\n\nSign up: https://www.ainoflow.io/signup?utm_source=n8n&utm_medium=template&utm_campaign=expense-tracker-no-ocr",
         "width": 420,
-        "height": 480
+        "height": 500
       },
       "id": "sticky-exp",
       "name": "Setup",
@@ -41,7 +41,8 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "ainoflow-expense",
-        "responseMode": "lastNode",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
         "options": {}
       },
       "id": "wh-exp",
@@ -51,7 +52,12 @@
       "position": [
         -40,
         280
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Webhook Auth"
+        }
+      }
     },
     {
       "parameters": {
@@ -97,7 +103,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const enc = (s) => encodeURIComponent(String(s));\nconst incoming = $input.first().json;\nconst msg = incoming.message || incoming;\nconst body = incoming.body && typeof incoming.body === 'object' ? incoming.body : {};\nconst text = String(\n  msg.text || incoming.text || body.text || ''\n).trim();\nconst messageId = String(\n  msg.message_id || incoming.messageId || body.messageId || ''\n);\nconst chatId = msg.chat && msg.chat.id !== undefined ? msg.chat.id : (incoming.chatId || body.chatId || '');\nif (!text) {\n  throw new Error('No text. Example: lunch 12.50 EUR food');\n}\nconst shieldKey = `expense-msg-${messageId || 'missing-id'}`;\nconst period = new Date().toISOString().slice(0, 7);\nconst storageCategory = incoming.storageCategory || 'expenses';\nconst memoryCategory = incoming.memoryCategory || 'expenses';\nconst monthlyBudget = Number(incoming.monthlyBudget || 500);\nconst defaultCurrency = incoming.defaultCurrency || 'EUR';\nconst budgetKey = `budget/${period}`;\nconst summaryKey = `summaries/${period}`;\nconst base = 'https://api.ainoflow.io';\nreturn [{\n  json: {\n    text,\n    messageId,\n    chatId,\n    shieldKey,\n    period,\n    storageCategory,\n    memoryCategory,\n    monthlyBudget,\n    defaultCurrency,\n    budgetKey,\n    summaryKey,\n    shieldUrl: `${base}/api/v1/shield/${enc(shieldKey)}`,\n    shieldCompleteUrl: `${base}/api/v1/shield/${enc(shieldKey)}/complete`,\n    budgetUrl: `${base}/api/v1/storage/json/${enc(storageCategory)}/${enc(budgetKey)}`,\n    memoryUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/${enc(summaryKey)}`,\n    memoryEditUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/${enc(summaryKey)}/edit`,\n  }\n}];"
+        "jsCode": "const enc = (s) => encodeURIComponent(String(s));\nconst incoming = $input.first().json;\nlet intakeSource = 'webhook';\ntry {\n  if ($('Telegram Trigger').isExecuted) intakeSource = 'telegram';\n} catch (e) {}\nconst msg = incoming.message || incoming;\nconst body = incoming.body && typeof incoming.body === 'object' ? incoming.body : {};\nconst text = String(msg.text || incoming.text || body.text || '').trim();\nconst messageId = String(msg.message_id || incoming.messageId || body.messageId || '').trim();\nconst chatId = msg.chat && msg.chat.id !== undefined\n  ? msg.chat.id\n  : (incoming.chatId || body.chatId || '');\nif (!text) {\n  throw new Error('No text. Example: lunch 12.50 EUR food');\n}\nconst chatPart = String(chatId === '' || chatId === undefined ? 'nochat' : chatId).replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 64);\nlet shieldKey;\nif (messageId) {\n  const idPart = messageId.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 128);\n  shieldKey = `expense-msg-${intakeSource}-${chatPart}-${idPart}`;\n} else {\n  const once = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;\n  shieldKey = `expense-msg-${intakeSource}-${chatPart}-once-${once}`;\n}\nconst period = new Date().toISOString().slice(0, 7);\nconst storageCategory = incoming.storageCategory || 'expenses';\nconst memoryCategory = incoming.memoryCategory || 'expenses';\nconst monthlyBudget = Number(incoming.monthlyBudget || 500);\nconst defaultCurrency = incoming.defaultCurrency || 'EUR';\nconst budgetKey = `budget/${period}`;\nconst summaryKey = `summaries/${period}`;\nconst base = 'https://api.ainoflow.io';\nreturn [{\n  json: {\n    text,\n    messageId,\n    chatId,\n    intakeSource,\n    shieldKey,\n    period,\n    storageCategory,\n    memoryCategory,\n    monthlyBudget,\n    defaultCurrency,\n    budgetKey,\n    summaryKey,\n    shieldUrl: `${base}/api/v1/shield/${enc(shieldKey)}`,\n    shieldCompleteUrl: `${base}/api/v1/shield/${enc(shieldKey)}/complete`,\n    budgetUrl: `${base}/api/v1/storage/json/${enc(storageCategory)}/${enc(budgetKey)}`,\n    memoryUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/${enc(summaryKey)}`,\n    memoryEditUrl: `${base}/api/v1/memory/${enc(memoryCategory)}/${enc(summaryKey)}/edit`,\n  }\n}];"
       },
       "id": "code-norm",
       "name": "Normalize and encode URLs",
@@ -152,7 +158,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const prev = $('Normalize and encode URLs').first().json;\nconst res = $input.first().json;\nconst statusCode = res.statusCode || 0;\nconst body = res.body !== undefined ? res.body : res;\nconst acquired = Boolean(body && body.acquired);\nconst token = (body && body.token) || (res.headers && (res.headers['x-shield-token'] || res.headers['X-Shield-Token'])) || '';\nreturn [{ json: { ...prev, acquireStatus: statusCode, acquired, shieldToken: token, acquireBody: body } }];"
+        "jsCode": "const prev = $('Normalize and encode URLs').first().json;\nconst res = $input.first().json;\nconst statusCode = Number(res.statusCode || 0);\nconst body = res.body !== undefined ? res.body : res;\nif (statusCode === 201 && body && body.acquired) {\n  const token = body.token || (res.headers && (res.headers['x-shield-token'] || res.headers['X-Shield-Token'])) || '';\n  return [{ json: { ...prev, acquireStatus: statusCode, acquired: true, duplicate: false, shieldToken: token } }];\n}\nif (statusCode === 409 && body && body.acquired === false) {\n  return [{ json: { ...prev, acquireStatus: statusCode, acquired: false, duplicate: true, shieldToken: '' } }];\n}\nthrow new Error(`Shield acquire HTTP ${statusCode}; not a duplicate. Body code: ${body && body.code}`);"
       },
       "id": "code-acq",
       "name": "Read acquire result",
@@ -198,7 +204,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const prev = $input.first().json;\nreturn [{\n  json: {\n    ok: false,\n    duplicate: true,\n    chatId: prev.chatId,\n    reply: 'This message was already processed. Duplicate delivery skipped.',\n  }\n}];"
+        "jsCode": "const prev = $input.first().json;\nreturn [{\n  json: {\n    ok: false,\n    duplicate: true,\n    chatId: prev.chatId,\n    intakeSource: prev.intakeSource,\n    remaining: null,\n    spent: null,\n    reply: 'This message was already processed. Duplicate delivery skipped.',\n  }\n}];"
       },
       "id": "code-dup",
       "name": "Duplicate delivery",
@@ -206,12 +212,12 @@
       "typeVersion": 2,
       "position": [
         1420,
-        360
+        380
       ]
     },
     {
       "parameters": {
-        "jsCode": "const prev = $input.first().json;\nconst text = prev.text;\nconst match = text.match(/(\\d+(?:[.,]\\d+)?)\\s*([A-Za-z]{3})/i);\nif (!match) {\n  throw new Error('Could not parse amount and currency. Example: lunch 12.50 EUR food');\n}\nconst amount = Number(String(match[1]).replace(',', '.'));\nconst currency = match[2].toUpperCase();\nconst before = text.slice(0, match.index).trim();\nconst after = text.slice(match.index + match[0].length).trim();\nconst afterParts = after.split(/\\s+/).filter(Boolean);\nconst beforeParts = before.split(/\\s+/).filter(Boolean);\nconst category = (afterParts[0] || beforeParts[beforeParts.length - 1] || 'other').toLowerCase();\nconst description = before || after || text;\nreturn [{\n  json: {\n    ...prev,\n    amount,\n    currency,\n    category,\n    description,\n  }\n}];"
+        "jsCode": "const prev = $input.first().json;\nconst text = prev.text;\nconst match = text.match(/(\\d+(?:[.,]\\d+)?)\\s*([A-Za-z]{3})/i);\nif (!match) {\n  throw new Error('Could not parse amount and currency. Example: lunch 12.50 EUR food');\n}\nconst amount = Number(String(match[1]).replace(',', '.'));\nconst currency = match[2].toUpperCase();\nconst before = text.slice(0, match.index).trim();\nconst after = text.slice(match.index + match[0].length).trim();\nconst afterParts = after.split(/\\s+/).filter(Boolean);\nconst beforeParts = before.split(/\\s+/).filter(Boolean);\nconst category = (afterParts[0] || beforeParts[beforeParts.length - 1] || 'other').toLowerCase();\nconst description = before || after || text;\nreturn [{ json: { ...prev, amount, currency, category, description } }];"
       },
       "id": "code-parse",
       "name": "Parse expense text",
@@ -228,7 +234,14 @@
         "url": "={{ $json.budgetUrl }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "options": {},
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
@@ -255,7 +268,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const parsed = $('Parse expense text').first().json;\nconst budget = $input.first().json || {};\nconst monthlyBudget = Number(budget.monthlyBudget != null ? budget.monthlyBudget : parsed.monthlyBudget);\nconst spentPrev = Number(budget.spent || 0);\nconst byCategory = (budget.byCategory && typeof budget.byCategory === 'object') ? { ...budget.byCategory } : {};\nconst cat = parsed.category;\nbyCategory[cat] = Number(byCategory[cat] || 0) + parsed.amount;\nconst spent = spentPrev + parsed.amount;\nconst remaining = monthlyBudget - spent;\nconst patch = {\n  period: parsed.period,\n  currency: parsed.currency || parsed.defaultCurrency,\n  monthlyBudget,\n  spent,\n  byCategory,\n};\nconst line = `- ${parsed.description}: ${parsed.amount} ${parsed.currency} (${cat})`;\nreturn [{\n  json: {\n    ...parsed,\n    monthlyBudget,\n    spent,\n    remaining,\n    byCategory,\n    patch,\n    line,\n  }\n}];"
+        "jsCode": "const parsed = $('Parse expense text').first().json;\nconst res = $input.first().json;\nconst statusCode = Number(res.statusCode || 0);\nif (statusCode !== 200) {\n  throw new Error(`Storage GET budget HTTP ${statusCode}`);\n}\nconst headers = res.headers || {};\nlet etag = headers.etag || headers.ETag || '';\nif (typeof etag !== 'string') etag = '';\netag = etag.trim();\nif (etag && !etag.startsWith('\"') && !etag.startsWith('W/')) {\n  etag = `\"${etag}\"`;\n}\nconst budget = (res.body && typeof res.body === 'object') ? res.body : {};\nconst hasExisting = budget && (budget.spent != null || budget.currency || budget.byCategory);\nif (hasExisting && budget.currency && String(budget.currency).toUpperCase() !== parsed.currency) {\n  throw new Error(`Mixed currencies are not added together. Stored month currency is ${budget.currency}; this expense is ${parsed.currency}. Use one currency per period.`);\n}\nconst monthlyBudget = Number(parsed.monthlyBudget);\nconst spentPrev = Number(budget.spent || 0);\nconst byCategory = (budget.byCategory && typeof budget.byCategory === 'object') ? { ...budget.byCategory } : {};\nconst cat = parsed.category;\nbyCategory[cat] = Number(byCategory[cat] || 0) + parsed.amount;\nconst spent = spentPrev + parsed.amount;\nconst remaining = monthlyBudget - spent;\nconst patch = {\n  period: parsed.period,\n  currency: parsed.currency || parsed.defaultCurrency,\n  monthlyBudget,\n  spent,\n  byCategory,\n};\nconst line = `- ${parsed.description}: ${parsed.amount} ${parsed.currency} (${cat})`;\nreturn [{\n  json: {\n    ...parsed,\n    monthlyBudget,\n    spent,\n    remaining,\n    byCategory,\n    patch,\n    line,\n    etag,\n    hasEtag: Boolean(etag),\n  }\n}];"
       },
       "id": "code-totals",
       "name": "Compute totals",
@@ -268,11 +281,96 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-etag-cond",
+              "leftValue": "={{ $json.hasEtag }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-etag",
+      "name": "Budget has ETag?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2140,
+        40
+      ]
+    },
+    {
+      "parameters": {
         "method": "PATCH",
         "url": "={{ $('Compute totals').item.json.budgetUrl }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "options": {},
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "If-Match",
+              "value": "={{ $('Compute totals').item.json.etag }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Compute totals').item.json.patch) }}"
+      },
+      "id": "http-patch-match",
+      "name": "Patch budget If-Match",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2380,
+        -80
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Compute totals').item.json.budgetUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -284,21 +382,34 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.patch) }}"
+        "jsonBody": "={{ JSON.stringify($('Compute totals').item.json.patch) }}"
       },
-      "id": "http-patch-budget",
-      "name": "Patch monthly budget",
+      "id": "http-patch-new",
+      "name": "Patch new budget",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2140,
-        40
+        2380,
+        160
       ],
       "credentials": {
         "httpHeaderAuth": {
           "name": "Ainoflow API"
         }
       }
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\nconst code = Number(res.statusCode || 0);\nif (code === 412) {\n  throw new Error('Budget PATCH If-Match failed (412). Another write landed first; retry the expense.');\n}\nif (code !== 200 && code !== 201) {\n  throw new Error(`Budget PATCH HTTP ${code}`);\n}\nreturn [{ json: { ok: true, patchStatus: code } }];"
+      },
+      "id": "code-patch-ok",
+      "name": "Check budget patch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2620,
+        40
+      ]
     },
     {
       "parameters": {
@@ -321,7 +432,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2380,
+        2860,
         40
       ],
       "credentials": {
@@ -332,34 +443,68 @@
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
+        "rules": {
+          "values": [
             {
-              "id": "if-mem-cond",
-              "leftValue": "={{ $json.statusCode }}",
-              "operator": {
-                "type": "number",
-                "operation": "equals"
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "switch-mem-r0",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "rightValue": 200,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
               },
-              "rightValue": 200
+              "renameOutput": true,
+              "outputKey": "exists"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "switch-mem-r1",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "rightValue": 404,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "missing"
             }
-          ],
-          "combinator": "and"
+          ]
         },
-        "options": {}
+        "options": {
+          "fallbackOutput": "extra"
+        }
       },
-      "id": "if-mem",
-      "name": "Summary exists?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
+      "id": "switch-mem",
+      "name": "Summary status",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
       "position": [
-        2620,
+        3100,
         40
       ]
     },
@@ -388,7 +533,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2860,
+        3340,
         -80
       ],
       "credentials": {
@@ -406,13 +551,13 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2860,
-        200
+        3340,
+        160
       ]
     },
     {
       "parameters": {
-        "method": "PUT",
+        "method": "POST",
         "url": "={{ $json.memoryUrl }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
@@ -431,19 +576,32 @@
         "rawContentType": "text/markdown",
         "body": "={{ $json.markdown }}"
       },
-      "id": "http-mem-put",
+      "id": "http-mem-post",
       "name": "Create Memory summary",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3100,
-        200
+        3580,
+        160
       ],
       "credentials": {
         "httpHeaderAuth": {
           "name": "Ainoflow API"
         }
       }
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\nthrow new Error(`Memory GET HTTP ${res.statusCode}; not creating, so an existing summary is not replaced`);"
+      },
+      "id": "code-mem-fail",
+      "name": "Memory GET failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3340,
+        320
+      ]
     },
     {
       "parameters": {
@@ -467,7 +625,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3340,
+        3820,
         40
       ],
       "credentials": {
@@ -478,14 +636,47 @@
     },
     {
       "parameters": {
-        "jsCode": "const t = $('Compute totals').first().json;\nconst remaining = t.remaining;\nconst reply = `Recorded ${t.amount} ${t.currency} for ${t.category} (${t.description}). Spent ${t.spent} of ${t.monthlyBudget} ${t.currency}. Remaining ${remaining} ${t.currency}.`;\nreturn [{ json: { ok: true, chatId: t.chatId, reply, remaining, spent: t.spent, duplicate: false } }];"
+        "jsCode": "const t = $('Compute totals').first().json;\nconst reply = `Recorded ${t.amount} ${t.currency} for ${t.category} (${t.description}). Spent ${t.spent} of ${t.monthlyBudget} ${t.currency}. Remaining ${t.remaining} ${t.currency}.`;\nreturn [{ json: { ok: true, chatId: t.chatId, intakeSource: t.intakeSource, reply, remaining: t.remaining, spent: t.spent, duplicate: false } }];"
       },
       "id": "code-reply",
       "name": "Build reply",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3580,
+        4060,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-tg-cond",
+              "leftValue": "={{ $json.intakeSource }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "telegram"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-tg",
+      "name": "Telegram origin?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4300,
         40
       ]
     },
@@ -500,15 +691,27 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        3820,
-        40
+        4540,
+        -80
       ],
-      "onError": "continueRegularOutput",
       "credentials": {
         "telegramApi": {
           "name": "Telegram Bot"
         }
       }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "respond-wh",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        4540,
+        160
+      ]
     }
   ],
   "connections": {
@@ -622,14 +825,54 @@
       "main": [
         [
           {
-            "node": "Patch monthly budget",
+            "node": "Budget has ETag?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Patch monthly budget": {
+    "Budget has ETag?": {
+      "main": [
+        [
+          {
+            "node": "Patch budget If-Match",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Patch new budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Patch budget If-Match": {
+      "main": [
+        [
+          {
+            "node": "Check budget patch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Patch new budget": {
+      "main": [
+        [
+          {
+            "node": "Check budget patch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check budget patch": {
       "main": [
         [
           {
@@ -644,14 +887,14 @@
       "main": [
         [
           {
-            "node": "Summary exists?",
+            "node": "Summary status",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Summary exists?": {
+    "Summary status": {
       "main": [
         [
           {
@@ -663,6 +906,13 @@
         [
           {
             "node": "Build summary markdown",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Memory GET failed",
             "type": "main",
             "index": 0
           }
@@ -717,7 +967,7 @@
       "main": [
         [
           {
-            "node": "Reply in Telegram",
+            "node": "Telegram origin?",
             "type": "main",
             "index": 0
           }
@@ -728,7 +978,25 @@
       "main": [
         [
           {
+            "node": "Telegram origin?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram origin?": {
+      "main": [
+        [
+          {
             "node": "Reply in Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
             "type": "main",
             "index": 0
           }

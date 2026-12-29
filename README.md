@@ -154,7 +154,7 @@ Copy-paste prompts for every skill live in [`prompts/`](prompts/). Full smoke A/
 
 ## n8n workflow templates
 
-HTTP Request templates that show Ainoflow Memory and Storage from n8n (inbound without Convert): [`n8n-templates/`](n8n-templates/). Chat or webhook in, REST out. Claude Code, Cursor, and other MCP-capable agents can read the same Memory at `https://mcp.ainoflow.io/mcp/v1/memory` with the same API key.
+HTTP Request templates for Ainoflow Memory and Storage live in [`n8n-templates/`](n8n-templates/). Claude Code, Cursor, and other MCP-capable agents can read the same Memory at `https://mcp.ainoflow.io/mcp/v1/memory` with the same API key.
 
 ## Public docs
 
