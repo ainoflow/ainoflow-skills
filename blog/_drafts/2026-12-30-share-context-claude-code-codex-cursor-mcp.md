@@ -154,9 +154,9 @@ Ainoflow's public docs show MCP config for **Claude Desktop** and **Cursor**. Th
 
 ## Connect Claude Code (likely config)
 
-<!-- TO-VALIDATE: Claude Code remote Streamable HTTP MCP config against mcp.ainoflow.io with Authorization header from ${AINOFLOW_API_KEY}; not tested end to end -->
+<!-- TO-VALIDATE: Claude Code remote Streamable HTTP MCP config against mcp.ainoflow.io with Authorization header from ${AINOFLOW_API_KEY}; not tested end to end. Live check: export AINOFLOW_API_KEY=... then claude mcp add --transport http ainoflow-memory https://mcp.ainoflow.io/mcp/v1/memory --header 'Authorization: Bearer ${AINOFLOW_API_KEY}' -->
 
-> Note: TO-VALIDATE - this config has not been tested end to end yet. It is the published Claude Code pattern for a remote HTTP MCP server with a header, applied to Ainoflow's Memory URL. Do not treat it as a supported integration.
+> Note: TO-VALIDATE - this config has not been tested end to end yet. It is the published Claude Code pattern for a remote HTTP MCP server with a header, applied to Ainoflow's Memory URL. Do not treat it as a supported integration. Live check: `export AINOFLOW_API_KEY=...` then `claude mcp add --transport http ainoflow-memory https://mcp.ainoflow.io/mcp/v1/memory --header 'Authorization: Bearer ${AINOFLOW_API_KEY}'`.
 
 [Claude Code MCP docs](https://code.claude.com/docs/en/mcp) show:
 
@@ -164,14 +164,15 @@ Ainoflow's public docs show MCP config for **Claude Desktop** and **Cursor**. Th
 claude mcp add --transport http <name> <url> --header "Authorization: Bearer your-token"
 ```
 
-The corresponding command for Memory, with the key taken from the environment (Claude Code expands `${VAR}` in headers):
+Export the key in the shell that will run `claude`, then add the server. Single quotes around the header keep the **shell** from expanding `${AINOFLOW_API_KEY}`. Claude Code then expands `${AINOFLOW_API_KEY}` from its environment when it sends the header.
 
 ```sh
+export AINOFLOW_API_KEY=YOUR_API_KEY
 claude mcp add --transport http ainoflow-memory https://mcp.ainoflow.io/mcp/v1/memory \
   --header 'Authorization: Bearer ${AINOFLOW_API_KEY}'
 ```
 
-Then run `claude mcp list`. If your build wants `type: http` in `.mcp.json`, follow the Claude Code page; a `url` without `type` is documented as a configuration error. This is a remote MCP URL plus a header, not a packaged integration.
+If you used double quotes, the shell would expand the variable (or replace it with empty) before Claude Code saw it. Then run `claude mcp list`. If your build wants `type: http` in `.mcp.json`, follow the Claude Code page; a `url` without `type` is documented as a configuration error. This is a remote MCP URL plus a header, not a packaged integration.
 
 ## Connect Codex (likely config)
 
@@ -187,7 +188,7 @@ url = "https://mcp.ainoflow.io/mcp/v1/memory"
 bearer_token_env_var = "AINOFLOW_API_KEY"
 ```
 
-Export `AINOFLOW_API_KEY` in the environment Codex starts from. Do not commit the key. For HTTP, the docs describe editing `config.toml` or the MCP UI (name, Streamable HTTP, URL). If the Memory tools do not appear, stop and treat the block as unverified.
+Export `AINOFLOW_API_KEY` in the environment Codex starts from. Do not commit the key. For HTTP, the docs describe editing `config.toml` or the MCP UI (name, Streamable HTTP, URL). If the Memory tools do not appear, stop and do not assume the block works.
 
 ## A key convention that survives three tools
 

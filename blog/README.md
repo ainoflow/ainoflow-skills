@@ -13,7 +13,7 @@ bundle exec jekyll serve --drafts
 
 `--drafts` includes files under `_drafts/`. Open `http://127.0.0.1:4000/`. Canonical tags still point at `https://blog.ainoflow.io/...` because `_config.yml` sets `url: https://blog.ainoflow.io` and `baseurl: ""`. While `preview: true`, pages include `<meta name="robots" content="noindex">`.
 
-From the repo root, `python3 blog/check.py` must pass before a Pages deploy. Drafts may print `TO-VALIDATE` warnings. A marker in `_posts/` is a failure.
+From the repo root, `python3 blog/check.py` must pass before a Pages deploy. Drafts may print unverified-marker warnings. A marker in `_posts/` is a failure. The deploy workflow runs `python3 blog/check.py --deploy`, which also fails when `_posts` has no dated post.
 
 ## Add a post
 
@@ -38,9 +38,13 @@ Do not run these steps from a drive-by PR. Publishing waits for maintainer go.
 2. In repo **Settings > Pages**, set the custom domain to `blog.ainoflow.io`. Actions-based deploys use that setting.
 3. Add a DNS CNAME record: `blog.ainoflow.io` -> the GitHub Pages host GitHub shows for this repo.
 4. Confirm `blog/CNAME` is exactly `blog.ainoflow.io`.
-5. Complete **live validation** of every TO-VALIDATE item in the draft (Claude Code config, Codex config, cross-agent recall, Cursor `AGENTS.md` load, Claude Code `@AGENTS.md` import, n8n GET/PUT/POST including `%2F` keys, Cursor `${env:VAR}` headers). Remove the TO-VALIDATE markers once they pass.
-6. Move the post from `blog/_drafts/` to `blog/_posts/` and set the final date in the filename.
-7. Set `preview: false` in `blog/_config.yml` so the noindex meta is dropped.
-8. Run `python3 blog/check.py` from the repo root. It must pass with no TO-VALIDATE left in `_posts`.
-9. Run the workflow `.github/workflows/blog-pages.yml` via **workflow_dispatch**. It has no push trigger on purpose. The workflow runs `python3 blog/check.py` before build and deploy.
-10. Check that a live page includes `<link rel="canonical" href="https://blog.ainoflow.io/...">` and does not include `<meta name="robots" content="noindex">`.
+5. Complete **live validation** of every TO-VALIDATE item in the draft (Claude Code config, Codex config, cross-agent recall, Cursor `AGENTS.md` load, Claude Code `@AGENTS.md` import, n8n GET/PUT/POST including `%2F` keys, Cursor `${env:VAR}` headers). For Claude Code, after `export AINOFLOW_API_KEY=...`, run:
+
+   `claude mcp add --transport http ainoflow-memory https://mcp.ainoflow.io/mcp/v1/memory --header 'Authorization: Bearer ${AINOFLOW_API_KEY}'`
+
+6. After each item is validated, remove **both** the HTML-comment `<!-- TO-VALIDATE: ... -->` marker **and** the visible `Note: TO-VALIDATE` blockquote for that item.
+7. Move the post from `blog/_drafts/` to `blog/_posts/` and set the final date in the filename.
+8. Set `preview: false` in `blog/_config.yml` so the noindex meta is dropped.
+9. Run `python3 blog/check.py` from the repo root. It must pass with no unverified markers left in `_posts`. Then confirm `python3 blog/check.py --deploy` also passes (dated post present).
+10. Run the workflow `.github/workflows/blog-pages.yml` via **workflow_dispatch**. It has no push trigger on purpose. The deploy job runs `python3 blog/check.py --deploy` before deploy.
+11. Check that a live page includes `<link rel="canonical" href="https://blog.ainoflow.io/...">` and does not include `<meta name="robots" content="noindex">`.

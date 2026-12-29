@@ -2,8 +2,8 @@
 # This workflow builds the Jekyll site in /blog and deploys it to GitHub Pages.
 # Trigger is workflow_dispatch only. Do not add a push trigger until a
 # maintainer has enabled Pages, added DNS for blog.ainoflow.io, and is ready
-# to publish. python3 blog/check.py must pass (no TO-VALIDATE in _posts)
-# before build or deploy.
+# to publish. The deploy job runs python3 blog/check.py --deploy (no
+# unverified markers in _posts, and at least one dated post).
 
 name: Build and deploy blog to Pages
 
@@ -58,6 +58,12 @@ jobs:
       pages: write
       id-token: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Publish gate
+        run: python3 blog/check.py --deploy
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
