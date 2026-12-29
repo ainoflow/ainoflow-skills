@@ -16,7 +16,7 @@ Anyone who used (or would have used) the Telegram expense / invoice-vs-budget te
 
 | Service | Why |
 | --- | --- |
-| **Storage** | Running monthly budget and per-category totals as JSON. `PATCH` (JSON Merge Patch) updates `spent` and `byCategory`. Existing months are patched with `If-Match`. |
+| **Storage** | Running monthly budget and per-category totals as JSON. `POST` create-if-absent writes the first month document (`409` if it already exists). Existing months are patched with `If-Match`. |
 | **Memory** | Human-readable monthly summary with `[[wiki-links]]`, searchable later from n8n or MCP. |
 | **Shield** | Idempotency protection on a key of source + chat id + message id. A retry of the same key does not acquire again, which helps prevent duplicate runs. |
 
@@ -29,7 +29,7 @@ n8n currently calls Memory, Storage, and Shield via HTTP Request nodes. `@ainofl
 1. Telegram Trigger (or Webhook) receives text like `lunch 12.50 EUR food`. The webhook requires Header Auth credential `Webhook Auth`.
 2. `POST /api/v1/shield/{key}` acquires a lock. The key is `expense-msg-{source}-{chatId}-{messageId}`. HTTP `201` with `acquired: true` continues. HTTP `409` with `acquired: false` is a duplicate and is skipped. HTTP `400`, `401`, and `429` fail (they are not duplicates).
 3. A Code node parses description, amount, currency, and category. You can swap that node for an LLM later; if you do, put Guard rate limiting in front of the model.
-4. `GET` the month budget JSON (`allowEmpty=true`) including `ETag`. If a stored `currency` differs from this expense, the run fails (this template does not add mixed currencies in one period). `monthlyBudget` on **Set Variables** is written on every successful expense and is the cap used for remaining. Compute new totals, then `PATCH` with `If-Match` when an ETag exists, or unconditional `PATCH` when creating the month document. HTTP `412` means another write landed first; retry.
+4. `GET` the month budget JSON (`allowEmpty=true`) including `ETag`. If a stored `currency` differs from this expense, the run fails (this template does not add mixed currencies in one period). `monthlyBudget` on **Set Variables** is written on every successful expense and is the cap used for remaining. Compute new totals, then `PATCH` with `If-Match` when an ETag exists, or `POST` create-if-absent when the month document is missing. HTTP `412` (lost `If-Match`) or `409` (create-if-absent lost the race) re-reads and re-applies the merge in this same run, still holding the original Shield token. A second `412` after that in-workflow retry fails the run. Do not re-send the Telegram or webhook message to recover from `412`: a second delivery re-acquires the same Shield key and is skipped as a duplicate.
 5. `GET` the Memory summary. On `200`, append a line. On `404`, `POST` create-if-absent. Any other GET status fails without writing.
 6. `PUT /api/v1/shield/{key}/complete` with `X-Shield-Token` from acquire.
 7. Telegram-originated messages get a Telegram reply. Webhook callers get the `Build reply` JSON via **Respond to Webhook** (remaining budget included).
@@ -71,7 +71,8 @@ Grounded on [Storage](https://docs.ainoflow.io/docs/api/storage?utm_source=n8n&u
 | `POST` | `/api/v1/shield/{key}` | Idempotency protection (acquire). `409` + `acquired: false` means duplicate. |
 | `PUT` | `/api/v1/shield/{key}/complete` | Mark the lock completed (`X-Shield-Token`) |
 | `GET` | `/api/v1/storage/json/{category}/{key}?allowEmpty=true` | Read monthly budget JSON and `ETag` |
-| `PATCH` | `/api/v1/storage/json/{category}/{key}` | Merge-patch totals (`If-Match` when the month exists) |
+| `POST` | `/api/v1/storage/json/{category}/{key}` | Create-if-absent for the first month document (`409` if it exists) |
+| `PATCH` | `/api/v1/storage/json/{category}/{key}` | Merge-patch totals with `If-Match` when the month exists |
 | `GET` | `/api/v1/memory/{category}/{key}` | Existing monthly summary (`200` append, `404` create, other statuses fail) |
 | `POST` | `/api/v1/memory/{category}/{key}` | Create monthly summary markdown when GET returned 404 |
 | `POST` | `/api/v1/memory/{category}/{key}/edit` | Append a line to the summary |

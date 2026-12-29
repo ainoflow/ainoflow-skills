@@ -121,7 +121,8 @@
         "options": {
           "response": {
             "response": {
-              "neverError": true
+              "neverError": true,
+              "fullResponse": true
             }
           }
         },
@@ -159,6 +160,19 @@
     },
     {
       "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst isFull = raw && typeof raw === 'object' && raw.statusCode != null;\nconst headers = isFull ? (raw.headers || {}) : {};\nconst body = (isFull && raw.body && typeof raw.body === 'object') ? raw.body : ((raw && typeof raw === 'object') ? raw : {});\nconst statusCode = Number(isFull ? raw.statusCode : (body.status || 0));\nreturn [{\n  json: {\n    ...body,\n    statusCode,\n    contentType: String(headers['content-type'] || headers['Content-Type'] || ''),\n    allowed: body.allowed === true,\n  }\n}];"
+      },
+      "id": "code-read-guard",
+      "name": "Read Guard result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        80
+      ]
+    },
+    {
+      "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
@@ -192,7 +206,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const g = $input.first().json;\nif (g.type || g.code === 'CONFLICT' || g.status === 409) {\n  throw new Error('Guard policy mismatch (HTTP 409). The stored rate policy differs from rateMax/rateWindow. Omit those query params, match the stored policy, or pass allowPolicyOverwrite=true.');\n}\nreturn [{\n  json: {\n    ok: false,\n    reason: 'guard_limit',\n    verdict: g.verdict || 'deny',\n    retryAfter: g.retryAfter,\n    message: 'LLM rate limit reached. Retry later.',\n  }\n}];"
+        "jsCode": "const g = $input.first().json;\nconst status = Number(g.statusCode != null ? g.statusCode : (g.status || 0));\nconst contentType = String(g.contentType || '').toLowerCase();\nconst type = String(g.type || '');\nconst code = String(g.code || '');\nconst title = String(g.title || '');\nconst isProblem = contentType.includes('problem+json') || Boolean(type) || Boolean(code);\n\nif (status === 401) {\n  throw new Error('Guard HTTP 401: missing or invalid API key.');\n}\nif (status === 403) {\n  throw new Error('Guard HTTP 403: this key is not allowed to call Guard.');\n}\nif (status === 400 || code === 'SCHEMA_VALIDATION_FAILED' || type.includes('schema-validation')) {\n  throw new Error(`Guard HTTP 400: invalid parameters or no policy found${title ? ` (${title})` : '. Check rateMax/rateWindow.'}`);\n}\nif (status === 409 || code === 'CONFLICT' || type.includes('/conflict')) {\n  throw new Error('Guard HTTP 409: stored rate policy differs from rateMax/rateWindow. Omit those query params, match the stored policy, or pass allowPolicyOverwrite=true.');\n}\nif (status === 429 && isProblem && (code === 'RATE_LIMITED' || type.includes('rate-limited') || g.verdict == null)) {\n  throw new Error('Guard HTTP 429: monthly Guard check allowance is spent. This is not the per-key rate window.');\n}\nif (g.verdict === 'queued') {\n  return [{ json: { ok: false, reason: 'guard_concurrency', verdict: 'queued', retryAfter: g.retryAfter, message: 'Guard concurrency limit reached. Retry later.' } }];\n}\nif (g.allowed === false || g.verdict === 'deny' || status === 429) {\n  return [{ json: { ok: false, reason: 'guard_rate_limit', verdict: g.verdict || 'deny', retryAfter: g.retryAfter, message: 'LLM rate limit reached. Retry later.' } }];\n}\nif (status >= 500) {\n  throw new Error(`Guard HTTP ${status}: service error.`);\n}\nthrow new Error(`Guard request failed HTTP ${status || 'unknown'}${title ? `: ${title}` : '.'}`);\n"
       },
       "id": "code-denied",
       "name": "Guard denied",
@@ -653,7 +667,7 @@
       "main": [
         [
           {
-            "node": "Guard allowed?",
+            "node": "Read Guard result",
             "type": "main",
             "index": 0
           }
@@ -826,6 +840,17 @@
           {
             "node": "AI Agent",
             "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Guard result": {
+      "main": [
+        [
+          {
+            "node": "Guard allowed?",
+            "type": "main",
             "index": 0
           }
         ]

@@ -58,6 +58,49 @@ enc() {
 }
 
 KEY_LIKE='sk-[A-Za-z0-9]{8,}|aino_[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{20,}'
+# isolat* (isolate/isolated/isolation), plus "per tenant|project|agent|workspace" without that stem.
+ISOLATION_CLAIM_RE='isolat|per[- ](tenant|project|agent|workspace)'
+
+# Bind the candidate name before index() so "." is not rebound to the names array.
+# `$names | index(.)` is always 0 (the array is a prefix of itself), so a broken
+# graph would never fail static validation.
+missing_connection_names() {
+  jq -r '
+    . as $wf
+    | ($wf.nodes | map(.name)) as $names
+    | [
+        ($wf.connections | keys[]? | select(. as $n | ($names | index($n)) == null)),
+        ($wf.connections | .. | objects | select(has("node")) | .node
+          | select(. as $n | ($names | index($n)) == null))
+      ] | unique | .[]
+  ' "$1"
+}
+
+selftest_connection_check() {
+  local tmp missing
+  tmp=$(mktemp)
+  cat > "${tmp}" <<'JSON'
+{"nodes":[{"name":"OnlyReal","type":"n8n-nodes-base.noOp","parameters":{},"id":"only","position":[0,0]}],"connections":{"GhostSrc":{"main":[[{"node":"GhostDst","type":"main","index":0}]]}}}
+JSON
+  missing=$(missing_connection_names "${tmp}")
+  rm -f "${tmp}"
+  echo "${missing}" | grep -qx 'GhostSrc' || fail "connection check self-test: missing source not flagged"
+  echo "${missing}" | grep -qx 'GhostDst' || fail "connection check self-test: missing destination not flagged"
+  pass "connection check self-test: broken refs flagged"
+}
+
+selftest_isolation_regex() {
+  local sample
+  for sample in "isolated per tenant" "tenant isolation" "isolation per project" "per-agent access" "per workspace store"; do
+    echo "${sample}" | grep -Eiq "${ISOLATION_CLAIM_RE}" \
+      || fail "isolation regex self-test: did not match '${sample}'"
+  done
+  for sample in "rate and concurrency limits" "shared project data" "Ainoflow Memory"; do
+    echo "${sample}" | grep -Eiq "${ISOLATION_CLAIM_RE}" \
+      && fail "isolation regex self-test: false positive on '${sample}'"
+  done
+  pass "isolation regex self-test: stems match, own phrasing does not"
+}
 
 check_workflow_json() {
   local file="$1"
@@ -74,14 +117,7 @@ check_workflow_json() {
   fi
 
   local missing
-  missing=$(jq -r '
-    . as $wf
-    | ($wf.nodes | map(.name)) as $names
-    | [
-        ($wf.connections | keys[] | select(($names | index(.)) | not)),
-        ($wf.connections | .. | objects | select(has("node")) | .node | select(($names | index(.)) | not))
-      ] | unique | .[]
-  ' "${file}")
+  missing=$(missing_connection_names "${file}")
   if [ -n "${missing}" ]; then
     echo "${missing}" >&2
     fail "${file}: connections reference missing node names"
@@ -136,7 +172,7 @@ check_added_file_prose() {
   if grep -Eiq 'native memory node will follow' "${file}"; then
     fail "${file}: do not promise a native Memory node"
   fi
-  if grep -Eiq 'project isolation|per-agent access|client portal|security boundar' "${file}"; then
+  if grep -Eiq "${ISOLATION_CLAIM_RE}" "${file}"; then
     fail "${file}: isolation wording is not allowed"
   fi
 
@@ -155,6 +191,8 @@ check_added_file_prose() {
 }
 
 run_static() {
+  selftest_connection_check
+  selftest_isolation_regex
   local slug file readme
   for slug in "${SELECTED[@]}"; do
     file="${TEMPLATES_DIR}/${slug}/workflow.json"
@@ -182,7 +220,6 @@ run_static() {
 RESPONSE_BODY=""
 RESPONSE_CODE=""
 RESPONSE_HEADERS=""
-CLEANUP_FAILED=0
 
 ainoflow_request() {
   local method="$1"
@@ -239,19 +276,43 @@ CREATED_MEMORY=()
 CREATED_STORAGE=()
 CREATED_SHIELD=()
 CREATED_GUARD=()
+CLEANUP_FAILURES=()
 
+# Cleanup must not abort the remaining deletes: curl transport errors would
+# otherwise trip set -e and leave later keys behind.
 cleanup_one() {
-  local label="$1"
+  local kind="$1"
   local method="$2"
   local url="$3"
-  ainoflow_request "${method}" "${url}"
-  case "${RESPONSE_CODE}" in
+  local category="${4:-}"
+  local key="${5:-}"
+  local label body_file hdr_file code rc
+  if [ -n "${category}" ]; then
+    label="${kind} ${category}/${key}"
+  else
+    label="${kind} ${key}"
+  fi
+  body_file=$(mktemp)
+  hdr_file=$(mktemp)
+  set +e
+  code=$(curl -sS -D "${hdr_file}" -o "${body_file}" -w "%{http_code}" \
+    -X "${method}" "${url}" \
+    -H "Authorization: Bearer ${AINOFLOW_API_KEY}")
+  rc=$?
+  set -e
+  rm -f "${body_file}" "${hdr_file}"
+  if [ "${rc}" -ne 0 ]; then
+    echo "cleanup ${label}: transport error (curl exit ${rc})" >&2
+    CLEANUP_FAILURES+=("${kind}|${category}|${key}|transport error (curl exit ${rc})")
+    return 0
+  fi
+  case "${code}" in
     200|404)
-      pass "cleanup ${label}: HTTP ${RESPONSE_CODE}"
+      pass "cleanup ${label}: HTTP ${code}"
       ;;
     *)
-      echo "cleanup ${label}: unexpected HTTP ${RESPONSE_CODE}" >&2
-      CLEANUP_FAILED=1
+      echo "cleanup ${label}: unexpected HTTP ${code}" >&2
+      CLEANUP_FAILURES+=("${kind}|${category}|${key}|HTTP ${code}")
       ;;
   esac
 }
@@ -261,25 +322,44 @@ cleanup_live() {
   for item in "${CREATED_MEMORY[@]+"${CREATED_MEMORY[@]}"}"; do
     cat="${item%%|*}"
     key="${item#*|}"
-    cleanup_one "memory ${cat}/${key}" DELETE \
-      "${API_HOST}/api/v1/memory/$(enc "${cat}")/$(enc "${key}")"
+    cleanup_one "memory" DELETE \
+      "${API_HOST}/api/v1/memory/$(enc "${cat}")/$(enc "${key}")" \
+      "${cat}" "${key}"
   done
   for item in "${CREATED_STORAGE[@]+"${CREATED_STORAGE[@]}"}"; do
     cat="${item%%|*}"
     key="${item#*|}"
-    cleanup_one "storage ${cat}/${key}" DELETE \
-      "${API_HOST}/api/v1/storage/json/$(enc "${cat}")/$(enc "${key}")"
+    cleanup_one "storage" DELETE \
+      "${API_HOST}/api/v1/storage/json/$(enc "${cat}")/$(enc "${key}")" \
+      "${cat}" "${key}"
   done
   for item in "${CREATED_SHIELD[@]+"${CREATED_SHIELD[@]}"}"; do
-    cleanup_one "shield ${item}" DELETE \
-      "${API_HOST}/api/v1/shield/$(enc "${item}")"
+    cleanup_one "shield" DELETE \
+      "${API_HOST}/api/v1/shield/$(enc "${item}")" \
+      "" "${item}"
   done
   for item in "${CREATED_GUARD[@]+"${CREATED_GUARD[@]}"}"; do
-    cleanup_one "guard ${item}" DELETE \
-      "${API_HOST}/api/v1/guard/$(enc "${item}")/policies"
+    cleanup_one "guard" DELETE \
+      "${API_HOST}/api/v1/guard/$(enc "${item}")/policies" \
+      "" "${item}"
   done
-  if [ "${CLEANUP_FAILED}" -ne 0 ]; then
-    fail "cleanup reported unexpected HTTP status (see above)"
+  if [ "${#CLEANUP_FAILURES[@]}" -gt 0 ]; then
+    echo "FAIL: cleanup could not finish ${#CLEANUP_FAILURES[@]} item(s):" >&2
+    local line kind category key status rest
+    for line in "${CLEANUP_FAILURES[@]}"; do
+      kind="${line%%|*}"
+      rest="${line#*|}"
+      category="${rest%%|*}"
+      rest="${rest#*|}"
+      key="${rest%%|*}"
+      status="${rest#*|}"
+      if [ -n "${category}" ]; then
+        echo "  - ${kind} key=${key} category=${category} ${status}" >&2
+      else
+        echo "  - ${kind} key=${key} ${status}" >&2
+      fi
+    done
+    exit 1
   fi
 }
 
@@ -434,12 +514,12 @@ live_expense_tracker_no_ocr() {
     "${API_HOST}/api/v1/storage/json/$(enc "${cat}")/$(enc "${budget_key}")?allowEmpty=true"
   assert_code "200" "storage GET budget allowEmpty"
 
-  ainoflow_request PATCH \
+  ainoflow_request POST \
     "${API_HOST}/api/v1/storage/json/$(enc "${cat}")/$(enc "${budget_key}")" \
     -H "Content-Type: application/json" \
     --data '{"period":"2026-12","currency":"EUR","monthlyBudget":500,"spent":12.5,"byCategory":{"food":12.5}}'
-  assert_code "200|201" "storage PATCH budget create"
-  assert_json '.key == "budget/2026-12"' "storage PATCH budget key"
+  assert_code "201" "storage POST budget create-if-absent"
+  assert_json '.key == "budget/2026-12"' "storage POST budget key"
 
   ainoflow_request GET \
     "${API_HOST}/api/v1/storage/json/$(enc "${cat}")/$(enc "${budget_key}")"

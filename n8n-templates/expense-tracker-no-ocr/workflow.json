@@ -315,7 +315,7 @@
     {
       "parameters": {
         "method": "PATCH",
-        "url": "={{ $('Compute totals').item.json.budgetUrl }}",
+        "url": "={{ $json.budgetUrl }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -335,13 +335,13 @@
             },
             {
               "name": "If-Match",
-              "value": "={{ $('Compute totals').item.json.etag }}"
+              "value": "={{ $json.etag }}"
             }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Compute totals').item.json.patch) }}"
+        "jsonBody": "={{ JSON.stringify($json.patch) }}"
       },
       "id": "http-patch-match",
       "name": "Patch budget If-Match",
@@ -359,8 +359,8 @@
     },
     {
       "parameters": {
-        "method": "PATCH",
-        "url": "={{ $('Compute totals').item.json.budgetUrl }}",
+        "method": "POST",
+        "url": "={{ $json.budgetUrl }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -382,10 +382,10 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Compute totals').item.json.patch) }}"
+        "jsonBody": "={{ JSON.stringify($json.patch) }}"
       },
       "id": "http-patch-new",
-      "name": "Patch new budget",
+      "name": "Create budget POST",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -400,7 +400,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const res = $input.first().json;\nconst code = Number(res.statusCode || 0);\nif (code === 412) {\n  throw new Error('Budget PATCH If-Match failed (412). Another write landed first; retry the expense.');\n}\nif (code !== 200 && code !== 201) {\n  throw new Error(`Budget PATCH HTTP ${code}`);\n}\nreturn [{ json: { ok: true, patchStatus: code } }];"
+        "jsCode": "const res = $input.first().json;\nconst code = Number(res.statusCode || 0);\nlet attempt = 0;\ntry {\n  if ($('Retry GET budget').isExecuted) attempt = 1;\n} catch (e) {\n  attempt = 0;\n}\nif (code === 200 || code === 201) {\n  return [{ json: { ok: true, needsRetry: false, patchStatus: code } }];\n}\nif ((code === 412 || code === 409) && attempt === 0) {\n  return [{ json: { ok: false, needsRetry: true, patchStatus: code } }];\n}\nif (code === 412) {\n  throw new Error('Budget write If-Match failed (412) after one in-workflow retry. Another write landed first.');\n}\nif (code === 409) {\n  throw new Error('Budget POST create-if-absent still conflicted (409) after retry.');\n}\nthrow new Error(`Budget write HTTP ${code}`);\n"
       },
       "id": "code-patch-ok",
       "name": "Check budget patch",
@@ -410,6 +410,77 @@
         2620,
         40
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-budget-retry-cond",
+              "leftValue": "={{ $json.needsRetry }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-budget-retry",
+      "name": "Budget write retry?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Parse expense text').item.json.budgetUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "allowEmpty",
+              "value": "true"
+            }
+          ]
+        }
+      },
+      "id": "http-retry-get-budget",
+      "name": "Retry GET budget",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ainoflow API"
+        }
+      }
     },
     {
       "parameters": {
@@ -432,7 +503,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2860,
+        3100,
         40
       ],
       "credentials": {
@@ -504,7 +575,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        3100,
+        3340,
         40
       ]
     },
@@ -533,7 +604,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3340,
+        3580,
         -80
       ],
       "credentials": {
@@ -551,7 +622,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3340,
+        3580,
         160
       ]
     },
@@ -581,7 +652,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3580,
+        3820,
         160
       ],
       "credentials": {
@@ -599,7 +670,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3340,
+        3580,
         320
       ]
     },
@@ -625,7 +696,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3820,
+        4060,
         40
       ],
       "credentials": {
@@ -643,7 +714,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4060,
+        4300,
         40
       ]
     },
@@ -676,7 +747,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        4300,
+        4540,
         40
       ]
     },
@@ -691,7 +762,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        4540,
+        4780,
         -80
       ],
       "credentials": {
@@ -709,7 +780,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        4540,
+        4780,
         160
       ]
     }
@@ -843,7 +914,7 @@
         ],
         [
           {
-            "node": "Patch new budget",
+            "node": "Create budget POST",
             "type": "main",
             "index": 0
           }
@@ -861,22 +932,11 @@
         ]
       ]
     },
-    "Patch new budget": {
-      "main": [
-        [
-          {
-            "node": "Check budget patch",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Check budget patch": {
       "main": [
         [
           {
-            "node": "Get monthly summary",
+            "node": "Budget write retry?",
             "type": "main",
             "index": 0
           }
@@ -997,6 +1057,46 @@
         [
           {
             "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create budget POST": {
+      "main": [
+        [
+          {
+            "node": "Check budget patch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Budget write retry?": {
+      "main": [
+        [
+          {
+            "node": "Retry GET budget",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get monthly summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry GET budget": {
+      "main": [
+        [
+          {
+            "node": "Compute totals",
             "type": "main",
             "index": 0
           }
