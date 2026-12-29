@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail the blog tree on dash, claim, front-matter, and branding checks."""
+"""Fail the blog tree on dash, claim, front-matter, branding, and publish-gate checks."""
 
 from __future__ import annotations
 
@@ -26,12 +26,16 @@ FORBIDDEN = re.compile(
     re.IGNORECASE,
 )
 POSTS_DIR = ROOT / "_posts"
+DRAFTS_DIR = ROOT / "_drafts"
 FRONT_MATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 FENCE_RE = re.compile(r"```.*?```", re.DOTALL)
 INLINE_CODE_RE = re.compile(r"`[^`]+`")
 URL_RE = re.compile(r"https?://[^\s)>\]]+")
-PATHISH_RE = re.compile(r"(?i)(?<![A-Za-z0-9])[A-Za-z0-9._/-]*ainoflow[A-Za-z0-9._/-]*(?![A-Za-z0-9])")
+PATHISH_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9])[A-Za-z0-9._/-]*ainoflow[A-Za-z0-9._/-]*(?![A-Za-z0-9])"
+)
 LOWER_AINOFLOW_RE = re.compile(r"ainoflow")
+TO_VALIDATE_RE = re.compile(r"TO-VALIDATE")
 
 
 def iter_files() -> list[Path]:
@@ -49,8 +53,18 @@ def iter_files() -> list[Path]:
     return sorted(files)
 
 
+def markdown_posts(directory: Path) -> list[Path]:
+    if not directory.is_dir():
+        return []
+    return sorted(directory.glob("*.md"))
+
+
 def fail(message: str, failures: list[str]) -> None:
     failures.append(message)
+
+
+def warn(message: str, warnings: list[str]) -> None:
+    warnings.append(message)
 
 
 def check_dashes(path: Path, text: str, failures: list[str]) -> None:
@@ -97,30 +111,51 @@ def has_front_matter_key(front: str, key: str) -> bool:
     return re.search(rf"^{re.escape(key)}\s*:", front, re.MULTILINE) is not None
 
 
-def check_posts(failures: list[str]) -> None:
-    if not POSTS_DIR.is_dir():
-        fail("missing _posts directory", failures)
+def check_front_matter(path: Path, failures: list[str]) -> None:
+    text = path.read_text(encoding="utf-8")
+    match = FRONT_MATTER_RE.match(text)
+    rel = path.relative_to(ROOT)
+    if not match:
+        fail(f"{rel}: missing YAML front matter", failures)
         return
-    posts = sorted(POSTS_DIR.glob("*.md"))
-    if not posts:
-        fail("no posts in _posts", failures)
-        return
-    for path in posts:
-        text = path.read_text(encoding="utf-8")
-        match = FRONT_MATTER_RE.match(text)
-        rel = path.relative_to(ROOT)
-        if not match:
-            fail(f"{rel}: missing YAML front matter", failures)
-            continue
-        front = match.group(1)
-        if not has_front_matter_key(front, "canonical_url"):
-            fail(f"{rel}: missing canonical_url", failures)
-        if not has_front_matter_key(front, "description"):
-            fail(f"{rel}: missing description", failures)
+    front = match.group(1)
+    if not has_front_matter_key(front, "canonical_url"):
+        fail(f"{rel}: missing canonical_url", failures)
+    if not has_front_matter_key(front, "description"):
+        fail(f"{rel}: missing description", failures)
+
+
+def check_to_validate(
+    path: Path, *, published: bool, failures: list[str], warnings: list[str]
+) -> None:
+    text = path.read_text(encoding="utf-8")
+    rel = path.relative_to(ROOT)
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if TO_VALIDATE_RE.search(line):
+            message = f"{rel}:{lineno}: TO-VALIDATE marker"
+            if published:
+                fail(f"{message} in a post that would be published", failures)
+            else:
+                warn(f"{message} in a draft (not published)", warnings)
+
+
+def check_posts(failures: list[str], warnings: list[str]) -> None:
+    posts = markdown_posts(POSTS_DIR)
+    drafts = markdown_posts(DRAFTS_DIR)
+    if POSTS_DIR.is_dir():
+        for path in posts:
+            check_front_matter(path, failures)
+            check_to_validate(
+                path, published=True, failures=failures, warnings=warnings
+            )
+    for path in drafts:
+        check_front_matter(path, failures)
+        check_to_validate(path, published=False, failures=failures, warnings=warnings)
 
 
 def main() -> int:
     failures: list[str] = []
+    warnings: list[str] = []
     for path in iter_files():
         try:
             text = path.read_text(encoding="utf-8")
@@ -132,7 +167,9 @@ def main() -> int:
             continue
         check_forbidden(path, text, failures)
         check_lowercase_ainoflow(path, text, failures)
-    check_posts(failures)
+    check_posts(failures, warnings)
+    for item in warnings:
+        print(f"check.py warning: {item}", file=sys.stderr)
     if failures:
         print("check.py failed:", file=sys.stderr)
         for item in failures:

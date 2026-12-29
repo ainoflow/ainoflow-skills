@@ -8,17 +8,19 @@ From this `blog/` directory:
 
 ```sh
 bundle install
-bundle exec jekyll serve
+bundle exec jekyll serve --drafts
 ```
 
-Open `http://127.0.0.1:4000/`. Canonical tags still point at `https://blog.ainoflow.io/...` because `_config.yml` sets `url: https://blog.ainoflow.io` and `baseurl: ""`.
+`--drafts` includes files under `_drafts/`. Open `http://127.0.0.1:4000/`. Canonical tags still point at `https://blog.ainoflow.io/...` because `_config.yml` sets `url: https://blog.ainoflow.io` and `baseurl: ""`. While `preview: true`, pages include `<meta name="robots" content="noindex">`.
+
+From the repo root, `python3 blog/check.py` must pass before a Pages deploy. Drafts may print `TO-VALIDATE` warnings. A marker in `_posts/` is a failure.
 
 ## Add a post
 
-1. Create `blog/_posts/YYYY-MM-DD-slug.md`.
+1. Draft in `blog/_drafts/YYYY-MM-DD-slug.md` until live validation is done.
 2. Set front matter: `layout: post`, `title`, `description` (about 140-160 characters), and `canonical_url` matching the permalink `https://blog.ainoflow.io/<slug>/`.
 3. Permalinks are `/:title/` (the slug from the filename after the date).
-4. Run `./check.py` from this directory, then `bundle exec jekyll build`.
+4. Run `python3 blog/check.py` from the repo root, then `bundle exec jekyll build` from this directory. Move the file to `blog/_posts/` only after TO-VALIDATE items are cleared.
 
 ## Cross-posts (dev.to and similar)
 
@@ -33,7 +35,12 @@ dev.to front matter uses `canonical_url` for this. Search engines should treat `
 Do not run these steps from a drive-by PR. Publishing waits for maintainer go.
 
 1. In the GitHub repo, enable Pages with **GitHub Actions** as the source (not `/docs` or branch root).
-2. Add a DNS CNAME record: `blog.ainoflow.io` -> the GitHub Pages host GitHub shows for this repo.
-3. Confirm `blog/CNAME` is exactly `blog.ainoflow.io`.
-4. Run the workflow `.github/workflows/blog-pages.yml` via **workflow_dispatch**. It has no push trigger on purpose.
-5. Check that a live page includes `<link rel="canonical" href="https://blog.ainoflow.io/...">`.
+2. In repo **Settings > Pages**, set the custom domain to `blog.ainoflow.io`. Actions-based deploys use that setting.
+3. Add a DNS CNAME record: `blog.ainoflow.io` -> the GitHub Pages host GitHub shows for this repo.
+4. Confirm `blog/CNAME` is exactly `blog.ainoflow.io`.
+5. Complete **live validation** of every TO-VALIDATE item in the draft (Claude Code config, Codex config, cross-agent recall, Cursor `AGENTS.md` load, Claude Code `@AGENTS.md` import, n8n GET/PUT/POST including `%2F` keys, Cursor `${env:VAR}` headers). Remove the TO-VALIDATE markers once they pass.
+6. Move the post from `blog/_drafts/` to `blog/_posts/` and set the final date in the filename.
+7. Set `preview: false` in `blog/_config.yml` so the noindex meta is dropped.
+8. Run `python3 blog/check.py` from the repo root. It must pass with no TO-VALIDATE left in `_posts`.
+9. Run the workflow `.github/workflows/blog-pages.yml` via **workflow_dispatch**. It has no push trigger on purpose. The workflow runs `python3 blog/check.py` before build and deploy.
+10. Check that a live page includes `<link rel="canonical" href="https://blog.ainoflow.io/...">` and does not include `<meta name="robots" content="noindex">`.

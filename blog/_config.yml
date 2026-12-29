@@ -5,8 +5,9 @@ baseurl: ""
 lang: en
 timezone: UTC
 permalink: /:title/
-# Keep dated posts visible in local preview even if the file date is tomorrow.
-future: true
+future: false
+# Keep noindex on until a maintainer flips this at go-live.
+preview: true
 markdown: kramdown
 kramdown:
   input: GFM

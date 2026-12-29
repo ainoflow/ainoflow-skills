@@ -8,7 +8,7 @@ keywords: "share context between claude code and codex, claude code cursor share
 
 You already know the scene. On Monday you walk Claude Code through why the billing API still uses a session cookie. On Tuesday Codex is in the same repo and asks you to explain it again. On Wednesday Cursor has never heard of the decision. Thursday, a teammate's laptop is a blank slate. Friday, an n8n workflow asks "what is our session policy?" and none of the IDE agents can answer it.
 
-The models are capable. The context is not shared. Each tool starts a session with a fresh window. Instruction files help until they become a dumping ground. Chat history dies with the tab. A gist on one machine does not exist on another. Automations sit outside the IDE, so they never see what the coding agents learned.
+The models are capable. The context is not shared. Each tool starts a session with a fresh window. Instruction files help until they become a dumping ground. Chat history can resume in the same client, but it does not follow you to another tool, another machine, or a teammate. A gist on one machine does not exist on another. Automations sit outside the IDE, so they never see what the coding agents learned.
 
 This article is for people who need to share context between Claude Code and Codex, and who want Claude Code Cursor shared memory that can also reach a workflow runner. It starts with options that cost nothing extra. A hosted MCP memory server shows up only after those options.
 
@@ -18,13 +18,15 @@ Shared context is not a longer system prompt. It is a place every agent can writ
 
 Before you add any server, put the rules you repeat out loud into files the tools already load.
 
-[Claude Code's memory docs](https://code.claude.com/docs/en/memory) describe `CLAUDE.md` (`./CLAUDE.md` or `./.claude/CLAUDE.md`) as markdown loaded at the start of every session. The same page says Claude Code can also read a repository `AGENTS.md` as project instructions.
+[Claude Code's memory docs](https://code.claude.com/docs/en/memory) describe `CLAUDE.md` (`./CLAUDE.md` or `./.claude/CLAUDE.md`) as markdown loaded at the start of every session. The same page says Claude Code can also read a repository `AGENTS.md` as project instructions. By default, if both files exist in the working directory or above it, Claude Code reads **only** `CLAUDE.md`. To share one file with Codex and Cursor, keep the shared rules in `AGENTS.md` and put an `@AGENTS.md` import at the top of `CLAUDE.md` (or use one file).
 
 [Codex documents `AGENTS.md`](https://learn.chatgpt.com/docs/agent-configuration/agents-md) as the file it reads before it starts work, from `~/.codex/` down through the repo.
 
 [Cursor's Rules page](https://cursor.com/docs/context/rules) describes `AGENTS.md` as a plain markdown instruction file in the project root (and nested directories), as a simpler alternative to `.cursor/rules`. This article uses `AGENTS.md` as the shared file because Codex and Claude Code have a public story for it too.
 
 <!-- TO-VALIDATE: Cursor AGENTS.md load behavior on every Cursor agent surface was not re-tested for this article; claim follows public Rules docs only -->
+
+> Note: TO-VALIDATE - Cursor loading `AGENTS.md` has not been re-tested on every Cursor agent surface. The claim follows public Rules docs only.
 
 A short, useful `AGENTS.md` looks like this:
 
@@ -37,7 +39,19 @@ A short, useful `AGENTS.md` looks like this:
 - Do not invent a session store. Check project docs first.
 ```
 
-Keep overlapping rules in `AGENTS.md`. Put Claude-only notes in `CLAUDE.md`.
+Keep overlapping rules in `AGENTS.md`. If the repo also has a `CLAUDE.md`, import that file so Claude Code still sees it:
+
+```markdown
+@AGENTS.md
+
+## Claude Code
+
+Add Claude-only notes below the import.
+```
+
+<!-- TO-VALIDATE: Claude Code @AGENTS.md import when both CLAUDE.md and AGENTS.md exist; default is CLAUDE.md only per public memory docs -->
+
+> Note: TO-VALIDATE - the `@AGENTS.md` import in `CLAUDE.md` follows [Claude Code memory docs](https://code.claude.com/docs/en/memory). Default load (CLAUDE.md only when both files exist) was not re-tested in this article.
 
 ### When this is enough
 
@@ -59,13 +73,13 @@ Not enough when you switch laptops, share with a teammate, need an n8n workflow 
 
 ## A git-tracked `docs/decisions` folder
 
-The third option is boring and often correct: Architecture Decision Records, or a lighter `docs/decisions/YYYY-MM-DD-title.md`. Humans review them in pull requests. Agents read them with file tools. You grep, blame, and revert.
+The third option is boring and often correct: Architecture Decision Records, or a lighter `docs/decisions/YYYY-MM-DD-title.md`. Humans review them in pull requests. Agents read them with file tools. You grep, blame, and revert. Full-text search over the folder works until the set gets large.
 
 ### When this is enough
 
-Enough when decisions should be **reviewed as code**, you want a PR trail, and the set is small enough that "open the folder" works. Best home for anything that must ship with the repo even if every MCP server is down.
+Enough when decisions should be **reviewed as code**, you want a PR trail, and the set is small enough that "open the folder" (and search in the repo) works. Best home for anything that must ship with the repo even if every MCP server is down.
 
-Not enough when you remember the topic but not the filename, want ranked recall ("session cookie vs JWT," not `2026-04-12-auth.md`), or need n8n to see the note without cloning the app repo. A fair combo: ADRs for published decisions, Memory for working notes, instruction files to tell the agent which is which.
+Not enough when the folder has grown past comfortable in-repo search, you remember the topic but not the filename, you want ranked recall ("session cookie vs JWT," not `2026-04-12-auth.md`), or you need n8n to see the note without cloning the app repo. A fair combo: ADRs for published decisions, Memory for working notes, instruction files to tell the agent which is which.
 
 ## When a hosted shared memory helps
 
@@ -76,11 +90,11 @@ Reach for a hosted layer when at least one of these is true:
 - **IDE agents plus automations.** n8n, or any HTTP client, should see what the coding agents wrote.
 - **Ranked recall.** You want search that scores match strength, inbound links, and freshness, instead of one file that only grows.
 
-That is the job Memory over MCP is built for. The rest of this article uses [Ainoflow Memory](https://docs.ainoflow.io/docs/mcp/memory): markdown documents by category and key, with version history, `[[wiki-links]]`, and ranked full-text recall, over remote Streamable HTTP with a Bearer API key.
+That is the job Memory over MCP is built for. The rest of this article uses [Ainoflow Memory](https://docs.ainoflow.io/docs/mcp/memory?utm_source=blog&utm_medium=article&utm_campaign=shared-context-claude-codex-cursor): markdown documents by category and key, with version history, `[[wiki-links]]`, and ranked full-text recall, over remote Streamable HTTP with a Bearer API key.
 
 ## Memory over MCP
 
-Public docs: [Memory MCP](https://docs.ainoflow.io/docs/mcp/memory).
+Public docs: [Memory MCP](https://docs.ainoflow.io/docs/mcp/memory?utm_source=blog&utm_medium=article&utm_campaign=shared-context-claude-codex-cursor).
 
 Endpoint:
 
@@ -115,11 +129,11 @@ Tool names on this surface (use only these):
 | `memory_context` | `[[wiki-link]]` neighborhood |
 | `memory_search` | Ranked full-text recall |
 
-There is a Free plan at EUR 0 with 10,000 Memory documents. See [pricing](https://www.ainoflow.io/pricing) if you want the current allowances.
+There is a Free plan at EUR 0 with 10,000 Memory documents. See [pricing](https://www.ainoflow.io/pricing?utm_source=blog&utm_medium=article&utm_campaign=shared-context-claude-codex-cursor) if you want the current allowances.
 
 ## Connect Cursor (from public docs)
 
-Ainoflow's public docs show MCP config for **Claude Desktop** and **Cursor**. They do not show Claude Code or Codex. Use the Cursor block as published for Memory:
+Ainoflow's public docs show MCP config for **Claude Desktop** and **Cursor**. They do not show Claude Code or Codex. Save this in `~/.cursor/mcp.json` (every project) or `.cursor/mcp.json` (this project). The shape matches the Cursor IDE example on [the Memory page](https://docs.ainoflow.io/docs/mcp/memory?utm_source=blog&utm_medium=article&utm_campaign=shared-context-claude-codex-cursor). Prefer an environment variable instead of a literal key:
 
 ```json
 {
@@ -127,18 +141,20 @@ Ainoflow's public docs show MCP config for **Claude Desktop** and **Cursor**. Th
     "ainoflow-memory": {
       "url": "https://mcp.ainoflow.io/mcp/v1/memory",
       "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
+        "Authorization": "Bearer ${env:AINOFLOW_API_KEY}"
       }
     }
   }
 }
 ```
 
-That object is the Cursor IDE example on [the Memory page](https://docs.ainoflow.io/docs/mcp/memory). After you save it, reload MCP so `memory_guide` appears.
+<!-- TO-VALIDATE: Cursor mcp.json ${env:AINOFLOW_API_KEY} interpolation in headers for a remote Streamable HTTP server -->
+
+> Note: TO-VALIDATE - Cursor `${env:VAR}` in `mcp.json` headers is documented for config interpolation. It has not been tested end to end against Ainoflow Memory. Export `AINOFLOW_API_KEY` in the environment Cursor starts from, then reload MCP so `memory_guide` appears.
 
 ## Connect Claude Code (likely config)
 
-<!-- TO-VALIDATE: Claude Code remote Streamable HTTP MCP config against mcp.ainoflow.io with Authorization header; not tested end to end -->
+<!-- TO-VALIDATE: Claude Code remote Streamable HTTP MCP config against mcp.ainoflow.io with Authorization header from ${AINOFLOW_API_KEY}; not tested end to end -->
 
 > Note: TO-VALIDATE - this config has not been tested end to end yet. It is the published Claude Code pattern for a remote HTTP MCP server with a header, applied to Ainoflow's Memory URL. Do not treat it as a supported integration.
 
@@ -148,11 +164,11 @@ That object is the Cursor IDE example on [the Memory page](https://docs.ainoflow
 claude mcp add --transport http <name> <url> --header "Authorization: Bearer your-token"
 ```
 
-The corresponding command for Memory would be:
+The corresponding command for Memory, with the key taken from the environment (Claude Code expands `${VAR}` in headers):
 
 ```sh
 claude mcp add --transport http ainoflow-memory https://mcp.ainoflow.io/mcp/v1/memory \
-  --header "Authorization: Bearer YOUR_API_KEY"
+  --header 'Authorization: Bearer ${AINOFLOW_API_KEY}'
 ```
 
 Then run `claude mcp list`. If your build wants `type: http` in `.mcp.json`, follow the Claude Code page; a `url` without `type` is documented as a configuration error. This is a remote MCP URL plus a header, not a packaged integration.
@@ -256,7 +272,13 @@ Codex should not overwrite the whole document for a one-line update. Use `memory
 
 ## Tell every agent to check Memory first
 
-Files still earn their keep. Put a small, stable rule in `AGENTS.md` and `CLAUDE.md` so each tool knows Memory exists. That combo is the fair split: files for instructions, Memory for evolving knowledge.
+Files still earn their keep. Put a small, stable rule in `AGENTS.md` so Codex and Cursor load it. Put the same bullets in `CLAUDE.md` only if that is your single instruction file. If both files exist, Claude Code reads `CLAUDE.md` only unless you import:
+
+```markdown
+@AGENTS.md
+```
+
+That combo is the fair split: files for instructions, Memory for evolving knowledge.
 
 ```markdown
 ## Shared knowledge
@@ -269,13 +291,28 @@ Before you answer a question about past decisions, project status, or "why did w
 4. Do not append long decision logs to this file. This file is for stable rules only.
 ```
 
-<!-- TO-VALIDATE: whether a repo that contains both CLAUDE.md and AGENTS.md loads both in Claude Code, or AGENTS.md in place of CLAUDE.md, was not re-tested; follow current Claude Code memory docs -->
+<!-- TO-VALIDATE: whether Claude Code loads AGENTS.md through a CLAUDE.md @AGENTS.md import was not re-tested; follow current Claude Code memory docs -->
+
+> Note: TO-VALIDATE - Claude Code reading both `CLAUDE.md` and `AGENTS.md` via an `@AGENTS.md` import was not re-tested. Public docs say the default without an import is `CLAUDE.md` only.
 
 That snippet is how you share context between Claude Code and Codex without hoping the model remembers last week's chat, and how Claude Code Cursor shared memory stays aligned: same keys, search first. If Cursor uses `.cursor/rules` instead of `AGENTS.md`, paste the same bullets into an always-apply rule.
 
 ## Automations sit on HTTP, not on the IDE
 
-An n8n workflow will not see Cursor's open chat. It can still read the same Memory documents. There is no dedicated n8n integration in this article. Use n8n's **HTTP Request** against the Memory HTTP API with `Authorization: Bearer YOUR_API_KEY`, as the REST twins on the [Memory docs](https://docs.ainoflow.io/docs/mcp/memory) describe (`PUT` / `POST` under `/api/v1/memory/...` on the REST host). MCP for IDE agents, HTTP for workflow tools. That is why hosted Memory beats a local JSONL graph when automations are in the mix.
+An n8n workflow will not see Cursor's open chat. It can still read the same Memory documents. There is no dedicated n8n integration in this article. Use n8n's **HTTP Request** against the Memory REST API on `https://api.ainoflow.io` with `Authorization: Bearer YOUR_API_KEY`. See [Memory REST](https://docs.ainoflow.io/docs/api/memory?utm_source=blog&utm_medium=article&utm_campaign=shared-context-claude-codex-cursor).
+
+Read with `GET /api/v1/memory/{category}/{key}`. Write with `PUT` (create or replace) or `POST .../edit`. Encode each `/` in a path-like key as `%2F`, or the request is split as extra path segments ([API overview](https://docs.ainoflow.io/docs/api?utm_source=blog&utm_medium=article&utm_campaign=shared-context-claude-codex-cursor)). Example read:
+
+```text
+GET https://api.ainoflow.io/api/v1/memory/main/decisions%2Fsession-store
+Authorization: Bearer YOUR_API_KEY
+```
+
+<!-- TO-VALIDATE: n8n HTTP Request against Memory REST GET/PUT/POST, including %2F encoding of slashes in the key; no n8n workflow was run -->
+
+> Note: TO-VALIDATE - the n8n HTTP Request steps above follow public Memory REST docs. No n8n workflow was run against a live key.
+
+MCP for IDE agents, HTTP for workflow tools. That is why hosted Memory beats a local JSONL graph when automations are in the mix.
 
 ## Try it
 
@@ -283,4 +320,4 @@ If the hosted path matches how you work, connect Cursor with the documented conf
 
 [Create an Ainoflow account](https://www.ainoflow.io/signup?utm_source=blog&utm_medium=article&utm_campaign=shared-context-claude-codex-cursor)
 
-Start with one decision note, one project note, and the instruction-file snippet. Instruction files, a local MCP memory server, and `docs/decisions/` remain valid. Use them when they fit. Cross-posts should set `canonical_url` to `https://blog.ainoflow.io/share-context-claude-code-codex-cursor-mcp/`.
+Start with one decision note, one project note, and the instruction-file snippet. Instruction files, a local MCP memory server, and `docs/decisions/` remain valid. Use them when they fit.
