@@ -1,0 +1,31 @@
+title: Ainoflow Blog
+description: Notes on shared agent context, Memory over MCP, and multi-agent workflows.
+url: https://blog.ainoflow.io
+baseurl: ""
+lang: en
+timezone: UTC
+permalink: /:title/
+# Keep dated posts visible in local preview even if the file date is tomorrow.
+future: true
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter: rouge
+
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+  - jekyll-feed
+
+feed:
+  path: /feed.xml
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - README.md
+  - check.sh
+  - vendor
+  - .bundle
+  - .ruby-version
+  - .gitignore

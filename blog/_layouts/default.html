@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="{{ page.lang | default: site.lang | default: 'en' }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% seo %}
+    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+    <link rel="alternate" type="application/atom+xml" title="{{ site.title }} Feed" href="{{ '/feed.xml' | absolute_url }}">
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="site-title" href="{{ '/' | relative_url }}">{{ site.title }}</a>
+        <nav class="site-nav">
+          <a href="{{ '/' | relative_url }}">Posts</a>
+          <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
+          <a href="{{ '/sitemap.xml' | relative_url }}">Sitemap</a>
+        </nav>
+      </div>
+    </header>
+    <main class="site-main">
+      <div class="wrap">
+        {{ content }}
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>{{ site.title }}. Canonical URLs use <code>https://blog.ainoflow.io</code>.</p>
+      </div>
+    </footer>
+  </body>
+</html>

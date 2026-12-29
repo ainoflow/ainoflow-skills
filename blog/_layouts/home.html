@@ -1,0 +1,27 @@
+---
+layout: default
+---
+<article class="home">
+  <header class="page-header">
+    <h1>{{ page.title | default: site.title }}</h1>
+    {% if page.description or site.description %}
+    <p class="lede">{{ page.description | default: site.description }}</p>
+    {% endif %}
+  </header>
+
+  {{ content }}
+
+  <section class="post-list">
+    {% for post in site.posts %}
+    <article class="post-teaser">
+      <h2><a href="{{ post.url | relative_url }}">{{ post.title }}</a></h2>
+      <p class="meta">
+        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%Y-%m-%d" }}</time>
+      </p>
+      {% if post.description %}
+      <p>{{ post.description }}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </section>
+</article>

@@ -157,7 +157,7 @@ Copy-paste prompts for every skill live in [`prompts/`](prompts/). Full smoke A/
 - [Ainoflow docs](https://www.ainoflow.io/docs)
 - [MCP overview](https://www.ainoflow.io/docs/mcp)
 - [Memory](https://www.ainoflow.io/docs/mcp/memory) · [Storage](https://www.ainoflow.io/docs/mcp/storage) · [Files](https://www.ainoflow.io/docs/mcp/files) · [Inbox](https://www.ainoflow.io/docs/mcp/inbox)
-- This repo: [TESTING.md](TESTING.md) · [`prompts/`](prompts/)
+- This repo: [TESTING.md](TESTING.md) · [`prompts/`](prompts/) · [`blog/`](blog/) (Jekyll scaffold, not published)
 
 Published defaults (confirm with each `*_guide` for your key): Memory documents up to 100 KB; Storage JSON up to 10 MB; Files decoded size is reported as `filesFileSizeBytes` (docs illustrate a 100 MB default). Inbox tools list and handle mail; they do not create inboxes.
 
