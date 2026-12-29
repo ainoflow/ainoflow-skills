@@ -24,7 +24,7 @@ exclude:
   - Gemfile
   - Gemfile.lock
   - README.md
-  - check.sh
+  - check.py
   - vendor
   - .bundle
   - .ruby-version

@@ -18,7 +18,7 @@ Open `http://127.0.0.1:4000/`. Canonical tags still point at `https://blog.ainof
 1. Create `blog/_posts/YYYY-MM-DD-slug.md`.
 2. Set front matter: `layout: post`, `title`, `description` (about 140-160 characters), and `canonical_url` matching the permalink `https://blog.ainoflow.io/<slug>/`.
 3. Permalinks are `/:title/` (the slug from the filename after the date).
-4. Run `./check.sh` from this directory, then `bundle exec jekyll build`.
+4. Run `./check.py` from this directory, then `bundle exec jekyll build`.
 
 ## Cross-posts (dev.to and similar)
 

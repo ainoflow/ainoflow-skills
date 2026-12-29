@@ -128,17 +128,17 @@ def main() -> int:
             fail(f"{path.relative_to(ROOT)}: not valid UTF-8 text", failures)
             continue
         check_dashes(path, text, failures)
-        if path.name == "check.sh":
+        if path.name == "check.py":
             continue
         check_forbidden(path, text, failures)
         check_lowercase_ainoflow(path, text, failures)
     check_posts(failures)
     if failures:
-        print("check.sh failed:", file=sys.stderr)
+        print("check.py failed:", file=sys.stderr)
         for item in failures:
             print(f"  {item}", file=sys.stderr)
         return 1
-    print("check.sh passed")
+    print("check.py passed")
     return 0
 
 
