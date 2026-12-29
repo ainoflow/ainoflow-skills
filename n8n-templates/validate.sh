@@ -58,8 +58,9 @@ enc() {
 }
 
 KEY_LIKE='sk-[A-Za-z0-9]{8,}|aino_[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{20,}'
-# isolat* (isolate/isolated/isolation), plus "per tenant|project|agent|workspace" without that stem.
-ISOLATION_CLAIM_RE='isolat|per[- ](tenant|project|agent|workspace)'
+# Isolation claims only: isolat* stems, or "data is separated per ...".
+# Neutral "per project" / "per agent" / "one workflow per project" must not match.
+ISOLATION_CLAIM_RE='isolat|separated[[:space:]]+per[[:space:]-]'
 
 # Bind the candidate name before index() so "." is not rebound to the names array.
 # `$names | index(.)` is always 0 (the array is a prefix of itself), so a broken
@@ -91,15 +92,30 @@ JSON
 
 selftest_isolation_regex() {
   local sample
-  for sample in "isolated per tenant" "tenant isolation" "isolation per project" "per-agent access" "per workspace store"; do
+  for sample in \
+    "isolated per tenant" \
+    "tenant isolation" \
+    "isolation per project" \
+    "isolated per project" \
+    "isolated per agent" \
+    "data is separated per tenant" \
+    "data is separated per workspace"
+  do
     echo "${sample}" | grep -Eiq "${ISOLATION_CLAIM_RE}" \
       || fail "isolation regex self-test: did not match '${sample}'"
   done
-  for sample in "rate and concurrency limits" "shared project data" "Ainoflow Memory"; do
+  for sample in \
+    "one workflow per project" \
+    "per project" \
+    "per agent" \
+    "rate and concurrency limits" \
+    "shared project data" \
+    "Ainoflow Memory"
+  do
     echo "${sample}" | grep -Eiq "${ISOLATION_CLAIM_RE}" \
       && fail "isolation regex self-test: false positive on '${sample}'"
   done
-  pass "isolation regex self-test: stems match, own phrasing does not"
+  pass "isolation regex self-test: isolation claims match, neutral per-project does not"
 }
 
 check_workflow_json() {
@@ -486,6 +502,10 @@ live_agent_handoff_storage_queue() {
 
 live_expense_tracker_no_ocr() {
   local prefix="$1"
+  # REST replay does not execute n8n. Conflict retry (409/412 -> re-read ->
+  # recompute -> If-Match, no second Shield acquire) is an n8n live-checklist
+  # item: two concurrent submissions or a stale ETag. See expense README.
+  echo "NOTE: n8n conflict-retry (409/412 re-read without a second Shield acquire) is not covered here; run it in n8n (expense-tracker-no-ocr/README.md Live test)."
   local cat="${prefix}-expenses"
   local budget_key="budget/2026-12"
   local summary_key="summaries/2026-12"

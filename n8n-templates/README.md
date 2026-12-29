@@ -34,6 +34,8 @@ bash n8n-templates/validate.sh live all
 
 Usage: `bash n8n-templates/validate.sh static|live <template|all>`
 
+Live REST replay does not execute the workflows in n8n. Before undraft, import each `workflow.json` and run it. For `expense-tracker-no-ocr`, also exercise the conflict-retry path (`409`/`412` → re-read → recompute → `If-Match` write, no second Shield acquire). Trigger with two concurrent submissions (different `messageId`) or a stale ETag; see that template README.
+
 Publishing these templates to n8n.io is out of scope for this folder.
 
 ## Docs

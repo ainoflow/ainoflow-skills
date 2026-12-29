@@ -46,6 +46,21 @@ Webhook `messageId`: pass `messageId` (and `chatId` when you have one) so retrie
 6. Set variables: `storageCategory` (default `expenses`), `memoryCategory` (default `expenses`), `monthlyBudget` (default `500`), `defaultCurrency` (`EUR`). `monthlyBudget` is the cap written on each expense.
 7. Run: send `lunch 12.50 EUR food` to the bot, or `POST` `{"text":"lunch 12.50 EUR food","messageId":"demo-1","chatId":"1"}` to the webhook with the `Webhook Auth` header. Telegram replies in chat. The webhook response body includes `remaining`. A second delivery with the same source, chat id, and `messageId` should skip the write.
 
+## Live test (n8n)
+
+`validate.sh live` replays REST only; it does not execute this workflow in n8n. Before undraft, import `workflow.json` and run:
+
+1. Happy path: one text expense as in Setup step 7. Confirm Storage totals, Memory summary, Shield complete, and the Telegram or webhook reply.
+2. Duplicate Shield skip: send the same source + `chatId` + `messageId` again. The run should skip the write (`acquired: false`).
+3. Conflict retry (`409`/`412`): the workflow must re-read the budget, recompute totals, and `PATCH` with the new `If-Match` **in the same run**, without a second Shield acquire.
+
+   Trigger it either way:
+
+   - Two concurrent submissions with **different** `messageId` values (so Shield grants both) against the same month key. One write wins; the other should hit `409` (create-if-absent) or `412` (stale `If-Match`) and succeed via **Retry GET budget**.
+   - Or force a stale ETag: after the workflow has read the budget, `PATCH` the same key from another client, then let the run write so `If-Match` returns `412`.
+
+   Do not re-send the same Shield key to recover from `412`; that is a duplicate skip, not this retry.
+
 ## n8n.io listing
 
 **Title:** Text expense tracker with Ainoflow Storage and Memory
