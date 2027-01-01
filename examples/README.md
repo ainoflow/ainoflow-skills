@@ -12,7 +12,7 @@ Five Agent Skills that show how two roles share structured state through Ainoflo
 
 ## Connect MCP
 
-Connect the areas with the [`@ainoflow/full`](../packs/full/README.md) package: its `ainoflow-connect-project` skill keeps the key out of every configuration. Agents share these records when their keys belong to the same Ainoflow project. Call each area's `*_guide` tool first; where a page and a guide disagree, the guide is right.
+Connect the areas with the [`@ainoflow/skills`](../packs/skills/README.md) package: its `ainoflow-connect-project` skill keeps the key out of every configuration. Agents share these records when their keys belong to the same Ainoflow project. Call each area's `*_guide` tool first; where a page and a guide disagree, the guide is right.
 
 ## Try them
 

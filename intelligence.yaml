@@ -22,7 +22,7 @@ sources:
     - ".intelligence/packages/@ainova-systems/core/rules"
     - ".intelligence/packages/@ainova-systems/sync/rules"
     - "intelligence/rules"
-    - "packs/full/rules"
+    - "packs/skills/rules"
   agents:
     - ".intelligence/packages/@ainova-systems/core/agents"
     - ".intelligence/packages/@ainova-systems/sync/agents"
@@ -33,7 +33,7 @@ sources:
     - "intelligence/skills"
 
 # Generated output, one entry per tool. Add or drop tools freely.
-    - "packs/full/skills"
+    - "packs/skills/skills"
 targets:
   agents: { enabled: true, output: "AGENTS.md" }
   claude: { enabled: true, output: ".claude" }

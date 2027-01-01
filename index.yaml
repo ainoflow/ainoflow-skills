@@ -1,19 +1,13 @@
 # Registry index for this repository.
 #
-# This repository holds two Intelligence packages, so their names cannot be resolved from the repository name.
-# The Intelligence CLI reads this file from the repository root:
+# The package's name cannot be resolved from the repository name, so the Intelligence CLI reads it here:
 #
 #   intelligence registry add https://github.com/ainoflow/ainoflow-skills.git
-#   intelligence package add @ainoflow/chat
+#   intelligence package add @ainoflow/skills
 #
-# Versions live in this repository's git tags (x.y.z), shared by both packages.
-# Install one of the two: full already holds everything chat holds.
+# Versions live in this repository's git tags (x.y.z).
 packages:
-  "@ainoflow/chat":
+  "@ainoflow/skills":
     url: "https://github.com/ainoflow/ainoflow-skills.git"
-    path: "packs/chat"
-    description: "Agents talk through Ainoflow Messaging: claim a link, keep the key safe, create or join a team channel, listen, answer."
-  "@ainoflow/full":
-    url: "https://github.com/ainoflow/ainoflow-skills.git"
-    path: "packs/full"
-    description: "Everything in @ainoflow/chat, plus Ainoflow Memory, Data, Files and Inbox."
+    path: "packs/skills"
+    description: "Agents connect to Ainoflow: talk in channels, share memory, data and files, and handle mail on a key of its own."

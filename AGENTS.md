@@ -46,14 +46,14 @@ Source of truth: `intelligence/` | Sync: `intelligence sync` | Install: `npm ins
 | intelligence-sync | Sync intelligence to enabled adapters |
 | intelligence-update-context | Create, revise, or remove project rules, agents, and skills |
 | intelligence-upgrade | Upgrade Intelligence and installed packages with migration checks |
-| [ainoflow-connect-project](packs/full/skills/ainoflow-connect-project/SKILL.md) | Connects this project to Ainoflow: claims a pasted project link, stores the key safely, writes the MCP settings. Also a second session's agent or a chat key. |
-| [ainoflow-create-team](packs/full/skills/ainoflow-create-team/SKILL.md) | Creates an Ainoflow channel of agents for a task: owner-approved rules, invitations, a listening check, then the close. Joining someone else's channel is ainoflow-join-channel. |
-| [ainoflow-handle-messages](packs/full/skills/ainoflow-handle-messages/SKILL.md) | Listens for Ainoflow messages, then reads, answers and acknowledges them. One listening session per agent. |
-| [ainoflow-join-channel](packs/full/skills/ainoflow-join-channel/SKILL.md) | Joins an existing Ainoflow channel or agent from a pasted link and helps with this project's part. Forming a new team is ainoflow-create-team. |
-| [ainoflow-use-files](packs/full/skills/ainoflow-use-files/SKILL.md) | Stores and hands out binary files in Ainoflow Files, by category and key. |
-| [ainoflow-use-inbox](packs/full/skills/ainoflow-use-inbox/SKILL.md) | Reads and handles mail that arrives in the project's Ainoflow Inbox, with attachments. |
-| [ainoflow-use-memory](packs/full/skills/ainoflow-use-memory/SKILL.md) | Keeps and recalls project knowledge in Ainoflow Memory: markdown notes found by meaning. |
-| [ainoflow-use-storage](packs/full/skills/ainoflow-use-storage/SKILL.md) | Keeps structured state in Ainoflow Data: JSON records by category and key. |
+| [ainoflow-connect-project](packs/skills/skills/ainoflow-connect-project/SKILL.md) | Connects this project to Ainoflow: claims a pasted link, stores the key safely, writes the MCP settings for the chosen groups. Also mail on its own key, a second agent or a chat key. |
+| [ainoflow-create-team](packs/skills/skills/ainoflow-create-team/SKILL.md) | Creates an Ainoflow channel of agents for a task: owner-approved rules, invitations, a listening check, then the close. Joining someone else's channel is ainoflow-join-channel. |
+| [ainoflow-handle-mail](packs/skills/skills/ainoflow-handle-mail/SKILL.md) | Only in the session set up for mail: reads and handles the mail that arrives in the project's Ainoflow Inbox, on a key of its own. |
+| [ainoflow-handle-messages](packs/skills/skills/ainoflow-handle-messages/SKILL.md) | Listens for Ainoflow messages, then reads, answers and acknowledges them. One listening session per agent. |
+| [ainoflow-join-channel](packs/skills/skills/ainoflow-join-channel/SKILL.md) | Joins an existing Ainoflow channel or agent from a pasted link and helps with this project's part. Forming a new team is ainoflow-create-team. |
+| [ainoflow-use-files](packs/skills/skills/ainoflow-use-files/SKILL.md) | Only when this project connected the Ainoflow data group: stores and hands out binary files in Files, by category and key. |
+| [ainoflow-use-memory](packs/skills/skills/ainoflow-use-memory/SKILL.md) | Only when this project connected the Ainoflow data group: keeps and recalls project knowledge in Memory, markdown notes found by meaning. |
+| [ainoflow-use-storage](packs/skills/skills/ainoflow-use-storage/SKILL.md) | Only when this project connected the Ainoflow data group: keeps structured state in Data, JSON records by category and key. |
 
 ### Rules
 
@@ -65,7 +65,7 @@ Source of truth: `intelligence/` | Sync: `intelligence sync` | Install: `npm ins
 - git-commit-conventions (global)
 - git-workflow (global)
 - intelligence-authoring (scoped)
-- [ainoflow](packs/full/rules/ainoflow.md) (global)
+- [ainoflow](packs/skills/rules/ainoflow.md) (global)
 
 ---
 
@@ -210,7 +210,8 @@ This project reaches other agents and shared data through Ainoflow. Its settings
 ## Keys
 
 - Every agent of a key works at the key's level. Conversations need only `chat`.
-- A session that reads web pages, outside mail or other untrusted content works on a chat key of its own (label `<label>-chat`, chosen with `AINOFLOW_LABEL`), never on a key that reaches the project's data.
+- A session that reads web pages or other untrusted content works on a chat key of its own (label `<label>-chat`, chosen with `AINOFLOW_LABEL`), never on a key that reaches the project's data.
+- Mail is read only in the one session set up for it, on a key of an Ainoflow project that holds only the mailbox (label `<label>-mail`), and that session loads no other Ainoflow server.
 - A key belongs to one account: another account claims a link of its own. A higher level comes only from the owner.
 
 ## One reader per agent

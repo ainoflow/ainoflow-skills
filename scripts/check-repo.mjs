@@ -58,7 +58,7 @@ for (const pack of readdirSync(join(root, 'packs')).filter((p) => statSync(join(
 
 // Every script has its test, and no script holds an Intelligence layout token, which sync would rewrite.
 // scripts/test.mjs is the runner of every test, so it has none of its own.
-for (const script of all.filter((path) => path.endsWith('.mjs') && !path.endsWith('.test.mjs') && !path.startsWith('packs/full/') && path !== 'scripts/test.mjs')) {
+for (const script of all.filter((path) => path.endsWith('.mjs') && !path.endsWith('.test.mjs') && path !== 'scripts/test.mjs')) {
   if (!existsSync(join(root, script.replace(/\.mjs$/, '.test.mjs')))) problems.push(`${script} has no test`);
   if (/<(content-dir|module|manifest|sync-cmd|package-dir)>/.test(read(script))) problems.push(`${script} holds an Intelligence layout token`);
 }
