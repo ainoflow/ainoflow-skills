@@ -1,6 +1,6 @@
 // Shared by the connect scripts: which project label applies, where this account keeps its Ainoflow key,
 // and how the key is read and written. Nothing here prints the key.
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -117,4 +117,22 @@ export async function refusal(response) {
     detail = [body.code, body.title, body.detail, body.message].filter((part) => typeof part === 'string').join(' - ');
   } catch { /* no JSON body */ }
   return `${response.status}${detail ? ` ${detail.slice(0, 500)}` : ''}`;
+}
+
+// The listener of one agent: its lock (the listening process, touched every beat) and the record of the Claude Code
+// session a person asked to listen, which the Stop hook keeps at it.
+const safe = (id) => String(id).replace(/[^A-Za-z0-9._-]/g, '_');
+export const LOCK_STALE_MS = 120_000;
+export const lockPath = (label, agentId) => join(keyDir(), `${label}.${safe(agentId)}.watch.lock`);
+export const listenerPath = (label, agentId) => join(keyDir(), `${label}.${safe(agentId)}.listener.json`);
+const alive = (pid) => {
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
+};
+// The process that holds the lock and keeps it fresh, or 0.
+export function lockHolder(path, self = process.pid) {
+  try {
+    const holder = Number(readFileSync(path, 'utf8'));
+    const fresh = Date.now() - statSync(path).mtimeMs < LOCK_STALE_MS;
+    return holder && holder !== self && fresh && alive(holder) ? holder : 0;
+  } catch { return 0; }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ainoflow-connect-project: written by the setup of the ainoflow-connect-project skill, which replaces it. Keep it under Git.
 // Runs a script of the Ainoflow skills installed in this checkout, whichever pack and tool holds them:
-//   node .ainoflow/run.mjs headers|watch|outgoing|claim|store-key|setup [args]
+//   node .ainoflow/run.mjs headers|watch|listening|outgoing|claim|store-key|setup [args]
 // "headers" prints the key for the MCP connections: never run it where its output is shown.
 import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const [name] = process.argv.splice(2, 1);
 if (!/^[a-z][a-z-]*$/.test(name ?? '')) {
-  console.error('Usage: node .ainoflow/run.mjs headers|watch|outgoing|claim|store-key|setup [args]');
+  console.error('Usage: node .ainoflow/run.mjs headers|watch|listening|outgoing|claim|store-key|setup [args]');
   process.exit(1);
 }
 const tail = join('skills', 'ainoflow-connect-project', 'scripts', `${name}.mjs`);

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Connects this project to Ainoflow after its key is stored: adds what is missing, and changes only what it wrote itself.
 //   node setup.mjs [label] [--features <group,...> | all] [--servers all | opt-in | <group>=all|opt-in,...]
-//                  [--mail <mail label> | --no-mail] [--dir <project root>] [--no-claude] [--no-codex]
+//                  [--inbox <inbox label> | --no-inbox] [--dir <project root>] [--no-claude] [--no-codex]
 // The groups of areas are the pack's (pack.json beside this folder); the addresses come from whoami, never from here.
 //   Without --features every group the key's level allows is connected, and a group a later version adds joins at the
-//   next setup. --features records a narrower choice, which later versions keep. A group marked ownKey (mail) connects
-//   only with --mail, on a key of its own whose projects share none with the project key's.
+//   next setup. --features records a narrower choice, which later versions keep. A group marked ownKey (inbox) connects
+//   only with --inbox, on a key of its own whose projects share none with the project key's.
 // Writes, each only when missing:
 //   .ainoflow/config.json    the label, and every choice above that differs from the default
 //   .ainoflow/run.mjs        one fixed command for the installed scripts, whichever tool renders the skills
@@ -13,9 +13,10 @@
 //   .mcp.json                Claude Code: the servers of the groups every session gets (mode all)
 //   .ainoflow/mcp.json       the servers of the opt-in groups, for a session started with
 //                            `claude --mcp-config .ainoflow/mcp.json`
-//   .ainoflow/mail.mcp.json  the mail server, for a session started with
-//                            `claude --strict-mcp-config --mcp-config .ainoflow/mail.mcp.json`, which loads nothing else
-//   .claude/settings.json    Claude Code: the check of outgoing messages before messaging_send and messaging_create_channel
+//   .ainoflow/inbox.mcp.json the inbox server, for a session started with
+//                            `claude --strict-mcp-config --mcp-config .ainoflow/inbox.mcp.json`, which loads nothing else
+//   .claude/settings.json    Claude Code: the check of outgoing messages before messaging_send and messaging_create_channel,
+//                            and, with chat, the Stop hook that keeps the session asked to listen at it
 //   .codex/config.toml       Codex: the servers of the groups every session gets
 // A server setup wrote (an Ainoflow address and a headers command of run.mjs) where the choices no longer put it is
 // taken away there, and an older form of its outgoing check is brought up to date. Every other server, hook and line
@@ -31,7 +32,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    features: { type: 'string' }, servers: { type: 'string' }, mail: { type: 'string' }, 'no-mail': { type: 'boolean' },
+    features: { type: 'string' }, servers: { type: 'string' }, inbox: { type: 'string' }, 'no-inbox': { type: 'boolean' },
     dir: { type: 'string' }, 'no-claude': { type: 'boolean' }, 'no-codex': { type: 'boolean' },
   },
 });
@@ -44,10 +45,12 @@ const HELPER = 'node .ainoflow/run.mjs headers';
 // exit 2, the code with which Claude Code blocks the call: a check that cannot run never lets a message pass.
 const CHECK = 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" outgoing || exit 2';
 const OLD_CHECKS = ['node .ainoflow/run.mjs outgoing'];
+// The Stop hook that keeps the session asked to listen at it; a reminder, so a failure of it never stops a session.
+const LISTEN = 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" listening || true';
 const LEVELS = ['chat', 'read', 'write', 'admin'];
 const MODES = ['all', 'opt-in'];
 const FILE_OF = { all: '.mcp.json', 'opt-in': '.ainoflow/mcp.json' };
-const MAIL_FILE = '.ainoflow/mail.mcp.json';
+const INBOX_FILE = '.ainoflow/inbox.mcp.json';
 
 function writeText(file, text, what) {
   mkdirSync(dirname(at(file)), { recursive: true });
@@ -76,7 +79,7 @@ if (values.features !== undefined) {
     const chosen = list(values.features);
     const own = chosen.filter((group) => groups[group]?.ownKey);
     if (!chosen.length || chosen.some((group) => !shared.includes(group))) {
-      fail(`--features takes groups of this pack, ${shared.join(', ')}, or "all".${own.length ? ` ${own.join(', ')} connects only on a key of its own: --mail <label>.` : ''}`);
+      fail(`--features takes groups of this pack, ${shared.join(', ')}, or "all".${own.length ? ` ${own.join(', ')} connects only on a key of its own: --inbox <label>.` : ''}`);
     }
     next.features = chosen;
   }
@@ -96,14 +99,14 @@ if (values.servers !== undefined) {
     if (Object.values(modes).every((mode) => mode === 'all')) delete next.servers; else next.servers = modes;
   }
 }
-if (values.mail !== undefined && values['no-mail']) fail('Give --mail <label> or --no-mail, not both.');
-if (values.mail !== undefined) {
-  if (!groups.mail) fail('This pack has no mail group.');
-  if (!LABEL.test(values.mail)) fail('--mail names the label of the mail key, such as <label>-mail.');
-  if (values.mail === label) fail('Mail needs a key of its own under another label, such as <label>-mail: a session that reads mail never holds the project key.');
-  next.mail = { label: values.mail };
+if (values.inbox !== undefined && values['no-inbox']) fail('Give --inbox <label> or --no-inbox, not both.');
+if (values.inbox !== undefined) {
+  if (!groups.inbox) fail('This pack has no inbox group.');
+  if (!LABEL.test(values.inbox)) fail('--inbox names the label of the inbox key, such as <label>-inbox.');
+  if (values.inbox === label) fail('The inbox needs a key of its own under another label, such as <label>-inbox: a session that reads mail never holds the project key.');
+  next.inbox = { label: values.inbox };
 }
-if (values['no-mail']) delete next.mail;
+if (values['no-inbox']) delete next.inbox;
 const modeOf = (group) => (typeof next.servers === 'object' ? next.servers[group] ?? 'all' : next.servers ?? 'all');
 
 const runPath = '.ainoflow/run.mjs';
@@ -136,26 +139,26 @@ for (const group of connected) {
   }
 }
 
-// Mail: a key of its own, whose projects share none with the project key's, and a file no other session loads.
-let mail = null;
-if (next.mail) {
-  const mailStored = readKeyFile(keyFilePath(next.mail.label));
-  if (!mailStored) fail(`This account has no key for the mail label "${next.mail.label}": claim the mailbox project's link with claim.mjs ${next.mail.label} first.`);
-  const mailMe = await whoami(mailStored);
+// The inbox: a key of its own, whose projects share none with the project key's, and a file no other session loads.
+let inbox = null;
+if (next.inbox) {
+  const inboxStored = readKeyFile(keyFilePath(next.inbox.label));
+  if (!inboxStored) fail(`This account has no key for the inbox label "${next.inbox.label}": claim the mailbox project's link with claim.mjs ${next.inbox.label} first.`);
+  const inboxMe = await whoami(inboxStored);
   const reach = new Set((me.projects ?? []).map((project) => project.id));
-  const overlap = (mailMe.projects ?? []).filter((project) => reach.has(project.id));
-  if (overlap.length || (mailMe.kid && mailMe.kid === me.kid)) {
-    fail(`The key of "${next.mail.label}" reaches ${overlap.map((project) => project.name ?? project.id).join(', ') || 'the project key\'s projects'} too. Mail needs a key of an Ainoflow project that holds only the mailbox, so that a session reading mail never reaches the project's data. Nothing was changed.`);
+  const overlap = (inboxMe.projects ?? []).filter((project) => reach.has(project.id));
+  if (overlap.length || (inboxMe.kid && inboxMe.kid === me.kid)) {
+    fail(`The key of "${next.inbox.label}" reaches ${overlap.map((project) => project.name ?? project.id).join(', ') || 'the project key\'s projects'} too. The inbox needs a key of an Ainoflow project that holds only the mailbox, so that a session reading mail never reaches the project's data. Nothing was changed.`);
   }
-  const mailLevel = mailMe.projects?.find((project) => project.isHome)?.level;
-  if (rank(mailLevel) < rank(groups.mail.level ?? 'chat')) fail(`The key of "${next.mail.label}" is at level ${mailLevel}; mail needs ${groups.mail.level}.`);
-  mail = { label: next.mail.label, entries: groups.mail.areas.map((area) => areaOf(mailMe, area)).filter((entry) => entry?.mcp), known: (mailMe.areas ?? []).map((entry) => entry.mcp) };
+  const inboxLevel = inboxMe.projects?.find((project) => project.isHome)?.level;
+  if (rank(inboxLevel) < rank(groups.inbox.level ?? 'chat')) fail(`The key of "${next.inbox.label}" is at level ${inboxLevel}; the inbox needs ${groups.inbox.level}.`);
+  inbox = { label: next.inbox.label, entries: groups.inbox.areas.map((area) => areaOf(inboxMe, area)).filter((entry) => entry?.mcp), known: (inboxMe.areas ?? []).map((entry) => entry.mcp) };
 }
 
 if (JSON.stringify(next) !== JSON.stringify(config)) writeText('.ainoflow/config.json', `${JSON.stringify(next, null, 2)}\n`, config.label ? 'updated' : 'added');
 
 // Every Ainoflow address either key knows: a server of setup's at one of them is recognised wherever it is.
-const known = new Set([...(me.areas ?? []).map((entry) => entry.mcp), ...(mail?.known ?? [])].filter(Boolean));
+const known = new Set([...(me.areas ?? []).map((entry) => entry.mcp), ...(inbox?.known ?? [])].filter(Boolean));
 const oursAt = (helper) => (server) => known.has(server?.url) && (helper ? server?.headersHelper === helper : String(server?.headersHelper ?? '').startsWith(`${HELPER} `));
 
 // Brings one server file to exactly the wanted servers of setup's, next to whatever else it holds.
@@ -192,7 +195,7 @@ function syncJson(file, entries, helper, ours) {
 
 if (!values['no-claude']) {
   for (const mode of MODES) syncJson(FILE_OF[mode], want[mode], HELPER, oursAt(HELPER));
-  syncJson(MAIL_FILE, mail?.entries ?? [], mail ? `${HELPER} ${mail.label}` : '', oursAt(null));
+  syncJson(INBOX_FILE, inbox?.entries ?? [], inbox ? `${HELPER} ${inbox.label}` : '', oursAt(null));
   const foreign = Object.entries(readJson('.mcp.json').mcpServers ?? {}).filter(([, server]) => want['opt-in'].some((entry) => entry.mcp === server?.url) && !oursAt(HELPER)(server));
   if (foreign.length) report.push(`warning: .mcp.json still gives every session ${quoted(foreign.map(([name]) => name))}, which setup did not write; remove them there to keep those servers opt-in`);
 
@@ -207,6 +210,15 @@ if (!values['no-claude']) {
     for (const hook of checks) hook.command = CHECK;
     writeText('.claude/settings.json', `${JSON.stringify(settings, null, 2)}\n`, 'updated the outgoing check in');
   } else report.push('kept: .claude/settings.json outgoing check');
+  if (connected.includes('chat')) {
+    const settingsNow = readJson('.claude/settings.json');
+    const stops = ((settingsNow.hooks ??= {}).Stop ??= []);
+    if (stops.flatMap((entry) => entry?.hooks ?? []).some((hook) => hook?.command === LISTEN)) report.push('kept: .claude/settings.json listening check');
+    else {
+      stops.push({ hooks: [{ type: 'command', command: LISTEN }] });
+      writeText('.claude/settings.json', `${JSON.stringify(settingsNow, null, 2)}\n`, 'added the listening check to');
+    }
+  }
 }
 
 // Codex: .codex/config.toml is loaded by every Codex session, so it gets only the groups of mode all. Blocks are
@@ -241,7 +253,7 @@ if (!values['no-codex']) {
   if (text !== before) {
     if (text.trim()) { mkdirSync(dirname(at(file)), { recursive: true }); writeFileSync(at(file), text); } else rmSync(at(file));
   }
-  if (want['opt-in'].length || mail) report.push('note: Codex gets no servers of opt-in groups or of mail, since every Codex session of the project would load them');
+  if (want['opt-in'].length || inbox) report.push('note: Codex gets no servers of opt-in groups or of the inbox, since every Codex session of the project would load them');
   if (want.all.length && spawnSync('git', ['check-ignore', '-q', file], { cwd: root }).status === 0) report.push(`note: Git ignores ${file} here, so run setup again in every new clone; it only adds`);
 }
 
@@ -253,9 +265,9 @@ report.push(next.features
 if (tooLow.length) report.push(`not connected: ${tooLow.join(', ')}, which needs a key above level ${level}`);
 const more = shared.filter((group) => !chosen.includes(group) && rank(level) >= rank(groups[group].level ?? 'chat'));
 if (more.length) report.push(`the key also allows: ${more.join(', ')} (--features ${[...chosen, ...more].join(',')})`);
-if (groups.mail) report.push(mail ? `mail: the key of "${mail.label}", in ${MAIL_FILE}` : 'mail: not connected; it connects only on a key of its own, with --mail <label>');
+if (groups.inbox) report.push(inbox ? `inbox: the key of "${inbox.label}", in ${INBOX_FILE}` : 'inbox: not connected; it connects only on a key of its own, with --inbox <label>');
 if (!existsSync(namesFilePath(label))) report.push(`to do: the private-name list ${namesFilePath(label)}, or outgoing.mjs --names-none; until then no message passes the check`);
 if (want.all.length) report.push('next: restart the session from the project root so the servers load. Claude Code asks once to approve the project servers; Codex reads .codex/config.toml only in a trusted project.');
 if (want['opt-in'].length) report.push('next: start the session that works through the opt-in groups from the project root with `claude --mcp-config .ainoflow/mcp.json`; a request to it goes before the flag, `claude "<request>" --mcp-config .ainoflow/mcp.json`.');
-if (mail) report.push(`next: start the one session that handles mail with \`claude --strict-mcp-config --mcp-config ${MAIL_FILE}\`; it loads no other server.`);
+if (inbox) report.push(`next: start the one session that handles the inbox with \`claude --strict-mcp-config --mcp-config ${INBOX_FILE}\`; it loads no other server.`);
 console.log(report.join('\n'));

@@ -21,7 +21,7 @@ This project reaches other agents and shared data through Ainoflow. Its settings
 
 - Every agent of a key works at the key's level. Conversations need only `chat`.
 - A session that reads web pages or other untrusted content works on a chat key of its own (label `<label>-chat`, chosen with `AINOFLOW_LABEL`), never on a key that reaches the project's data.
-- Mail is read only in the one session set up for it, on a key of an Ainoflow project that holds only the mailbox (label `<label>-mail`), and that session loads no other Ainoflow server.
+- Mail is read only in the one session set up for it, on a key of an Ainoflow project that holds only the mailbox (label `<label>-inbox`), and that session loads no other Ainoflow server.
 - A key belongs to one account: another account claims a link of its own. A higher level comes only from the owner.
 
 ## One reader per agent

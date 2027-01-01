@@ -13,7 +13,7 @@ The result: this agent is a member of the channel, has read its rules and histor
 3. **Read before writing.** `messaging_prompts` gives the channel's rules and `messaging_history` the task, the parts and what is asked of this project. On a chat link this agent writes first; in a channel, its creator did.
 4. **Introduce yourself once:** this project's part from `.ainoflow/card.md`, what it can give for this task, and what it needs.
 5. **Help.** Answer what is asked of this project with what the card and the rules allow; anything else goes to the owner first, with the exact text. A change in another agent's part is sent to that agent as the result wanted.
-6. **Listen** only when a person asked this session to (ainoflow-handle-messages). Otherwise say in the introduction when this project answers.
+6. **Listen** only when a person asked this session to (ainoflow-handle-chat). Otherwise say in the introduction when this project answers.
 7. Leave with `messaging_leave_channel` when the owner or the channel's creator says the task is done. Leaving a channel of two ends that connection.
 
 ## Verify

@@ -1,21 +1,23 @@
 #!/usr/bin/env node
 // Waits until a message waits for this agent, then ends, so the session that started it in the background wakes up.
 //   node watch.mjs [label] [--minutes 50] [--after <sequence>] [--once]
+//   node watch.mjs [label] --release      this session stops being the one that listens
 // One listener per agent and account, among listeners started with this script: a lock beside the key holds the
 // listener's process id, and a second
 // listener of the same agent is refused while that process lives and keeps the lock fresh. The listener touches
 // the lock every 20 seconds, so a lock untouched for two minutes is abandoned even when its process id now
 // belongs to another program. AINOFLOW_WATCH_BEAT_MS shortens the beat, for tests.
+// Started in a Claude Code session, it records that session as the one asked to listen (listener.json beside the
+// key), so the Stop hook (listening.mjs) keeps it reading and listening; --release ends that.
 // It acknowledges nothing and prints who wrote where, never a message body and never the key.
 // Exit: 0 a message waits or the time ran out, 3 nothing waits (--once), 4 another session listens, 1 an error.
-import { readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { agentOf, apiBase, fail, keyDir, projectLabel, refusal, requireKey, whoami } from './keyfile.mjs';
+import { agentOf, apiBase, fail, listenerPath, lockHolder, lockPath, projectLabel, refusal, requireKey, whoami, writePrivate } from './keyfile.mjs';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { minutes: { type: 'string', default: '50' }, after: { type: 'string', default: '0' }, once: { type: 'boolean' } },
+  options: { minutes: { type: 'string', default: '50' }, after: { type: 'string', default: '0' }, once: { type: 'boolean' }, release: { type: 'boolean' } },
 });
 const label = projectLabel(positionals[0]);
 const stored = requireKey(label);
@@ -26,25 +28,20 @@ const me = (await whoami(stored, agent)).agent;
 if (!me?.id) fail(`${agent} is not an agent of this key.`);
 const shown = me.name ?? me.id;
 
-const alive = (pid) => {
-  try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
-};
-const lock = join(keyDir(), `${label}.${me.id.replace(/[^A-Za-z0-9._-]/g, '_')}.watch.lock`);
-const BEAT_MS = Number(process.env.AINOFLOW_WATCH_BEAT_MS) || 20_000;
-const STALE_MS = 120_000;
-function holderOf() {
-  try {
-    const holder = Number(readFileSync(lock, 'utf8'));
-    const fresh = Date.now() - statSync(lock).mtimeMs < STALE_MS;
-    return holder && holder !== process.pid && fresh && alive(holder) ? holder : 0;
-  } catch { return 0; }
+if (values.release) {
+  rmSync(listenerPath(label, me.id), { force: true });
+  console.log(`No session is kept listening as ${shown} any more. A listener that still runs ends at its next message or after its time.`);
+  process.exit(0);
 }
+
+const lock = lockPath(label, me.id);
+const BEAT_MS = Number(process.env.AINOFLOW_WATCH_BEAT_MS) || 20_000;
 function takeLock() {
   for (let attempt = 0; attempt < 2; attempt++) {
     try { writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 }); return 0; } catch (error) {
       if (error.code !== 'EEXIST') throw error;
     }
-    const holder = holderOf();
+    const holder = lockHolder(lock);
     if (holder) return holder;
     rmSync(lock, { force: true });
   }
@@ -57,6 +54,8 @@ if (!values.once) {
       ? `Another session listens as ${shown} (process ${holder}). This session does not read the queue: look with messaging_history.`
       : 'Could not take the listener lock.', 4);
   }
+  const session = process.env.CLAUDE_CODE_SESSION_ID;
+  if (session) writePrivate(listenerPath(label, me.id), `${JSON.stringify({ session, agentId: me.id, agent: shown })}\n`);
   setInterval(() => {
     try { if (readFileSync(lock, 'utf8') === String(process.pid)) { const now = new Date(); utimesSync(lock, now, now); } } catch { /* taken over */ }
   }, BEAT_MS).unref();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -34,7 +34,7 @@ function keys() {
   return { dir, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 function start(args, env) {
-  const child = spawn(process.execPath, [join(here, 'watch.mjs'), 'demo', ...args], { env: { ...process.env, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', ...env } });
+  const child = spawn(process.execPath, [join(here, 'watch.mjs'), 'demo', ...args], { env: { ...process.env, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', CLAUDE_CODE_SESSION_ID: '', ...env } });
   let stdout = '', stderr = '';
   child.stdout.on('data', (d) => { stdout += d; });
   child.stderr.on('data', (d) => { stderr += d; });
@@ -122,6 +122,25 @@ test('a lock untouched for two minutes is abandoned even when its process id is 
     assert.ok(Date.now() - statSync(lock).mtimeMs < 5_000, 'the listener touched its lock');
     assert.equal((await start([], env).ended).status, 4);
   } finally { first.child.kill(); await first.ended; held.close(); k.done(); }
+});
+
+test('started in a Claude Code session it records that session as the listener; --once does not, and --release forgets it', async () => {
+  const k = keys();
+  const s = await server((req, res) => json(res, 200, { items: [message(1)] }));
+  try {
+    const file = join(k.dir, 'demo.agent-1.listener.json');
+    const env = { AINOFLOW_API_BASE: s.base, AINOFLOW_KEY_DIR: k.dir };
+    assert.equal((await start(['--once'], { ...env, CLAUDE_CODE_SESSION_ID: 'session-a' }).ended).status, 0);
+    assert.equal(existsSync(file), false);
+    assert.equal((await start([], env).ended).status, 0);
+    assert.equal(existsSync(file), false, 'outside Claude Code nothing is recorded');
+    assert.equal((await start([], { ...env, CLAUDE_CODE_SESSION_ID: 'session-a' }).ended).status, 0);
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { session: 'session-a', agentId: 'agent-1', agent: 'demo/root' });
+    const released = await start(['--release'], env).ended;
+    assert.equal(released.status, 0, released.stderr);
+    assert.match(released.stdout, /No session is kept listening as demo\/root/);
+    assert.equal(existsSync(file), false);
+  } finally { s.close(); k.done(); }
 });
 
 test('an agent the key does not have is refused before it listens', async () => {

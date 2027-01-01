@@ -2,6 +2,6 @@
   "groups": {
     "chat": { "areas": ["messaging"], "level": "chat" },
     "data": { "areas": ["memory", "storage", "files"], "level": "read" },
-    "mail": { "areas": ["inbox"], "level": "read", "ownKey": true }
+    "inbox": { "areas": ["inbox"], "level": "read", "ownKey": true }
   }
 }

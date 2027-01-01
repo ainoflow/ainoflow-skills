@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const skill = dirname(dirname(fileURLToPath(import.meta.url)));
 const key = 'akv1.example-secret-key';
-const mailKey = 'akv1.example-mail-key';
+const mailKey = 'akv1.example-inbox-key';
 const mcp = (area) => `https://mcp.example.test/mcp/v1/${area === 'storage' ? 'storage/json' : area}`;
 const areas = ['storage', 'files', 'memory', 'inbox', 'messaging', 'guard'].map((area) => ({ area, mcp: mcp(area) }));
 const HELPER = 'node .ainoflow/run.mjs headers';
@@ -44,10 +44,10 @@ async function world({ groups = CHAT, level = 'write' } = {}) {
     child.stderr.on('data', (d) => { stderr += d; });
     child.on('close', (status) => resolve({ status, stdout, stderr }));
   });
-  // A mail key of this account, whose projects the test chooses.
+  // An inbox key of this account, whose projects the test chooses.
   const mailbox = (label, projects = [{ id: 'm', name: 'Mailbox', level: 'read', isHome: true }]) => {
     writeFileSync(join(keys, `${label}.env`), `AINOFLOW_API_KEY=${mailKey}\nAINOFLOW_AGENT_ID=agent-m\n`);
-    answers[`Bearer ${mailKey}`] = { kid: 'kid-mail', agent: { id: 'agent-m' }, projects, areas };
+    answers[`Bearer ${mailKey}`] = { kid: 'kid-inbox', agent: { id: 'agent-m' }, projects, areas };
   };
   const at = (...parts) => join(project, ...parts);
   return { seen, run, at, keys, copy, mailbox, read: (...parts) => readFileSync(at(...parts), 'utf8'), done: () => { http.close(); rmSync(dir, { recursive: true, force: true }); } };
@@ -65,6 +65,9 @@ test('a fresh project gets the config, run.mjs, the card and settings for both t
     const hook = JSON.parse(w.read('.claude', 'settings.json')).hooks.PreToolUse[0];
     assert.equal(hook.matcher, 'mcp__ainoflow-messaging__messaging_(send|create_channel)');
     assert.equal(hook.hooks[0].command, 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" outgoing || exit 2');
+    assert.deepEqual(JSON.parse(w.read('.claude', 'settings.json')).hooks.Stop, [{ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" listening || true' }] }]);
+    assert.match((await w.run()).stdout, /kept: \.claude\/settings\.json listening check/);
+    assert.equal(JSON.parse(w.read('.claude', 'settings.json')).hooks.Stop.length, 1, 'a second run adds no second listening check');
     assert.equal(w.read('.codex', 'config.toml'), `[mcp_servers.ainoflow-messaging]\nurl = "${mcp('messaging')}"\nhttp_headers_helper = "${HELPER}"\n`);
     for (const file of ['.mcp.json', '.codex/config.toml', '.claude/settings.json', '.ainoflow/config.json']) assert.doesNotMatch(w.read(file), /akv1|example-secret/);
     assert.match(result.stdout, /groups: chat \(every session\), all the key allows/);
@@ -113,7 +116,7 @@ test('without --features every group the key allows is connected, and a chat key
     assert.deepEqual(servers(full, '.mcp.json'), ['ainoflow-messaging', 'ainoflow-memory', 'ainoflow-storage', 'ainoflow-files']);
     assert.doesNotMatch(full.read('.codex', 'config.toml'), /inbox/);
     assert.match(result.stdout, /groups: chat \(every session\), data \(every session\), all the key allows; narrow them with --features chat,data/);
-    assert.match(result.stdout, /mail: not connected; it connects only on a key of its own, with --mail <label>/);
+    assert.match(result.stdout, /inbox: not connected; it connects only on a key of its own, with --inbox <label>/);
   } finally { full.done(); }
   const chat = await world({ groups: PACK, level: 'chat' });
   try {
@@ -130,7 +133,7 @@ test('--features records a narrower choice, takes away what setup wrote for the 
   try {
     writeFileSync(w.at('.mcp.json'), JSON.stringify({ mcpServers: { tool: { command: 'node' }, 'ainoflow-inbox': { type: 'http', url: mcp('inbox'), headersHelper: HELPER } } }));
     assert.equal((await w.run()).status, 0);
-    assert.equal(JSON.parse(w.read('.mcp.json')).mcpServers['ainoflow-inbox'], undefined, 'mail on the project key, written by an older setup, is taken away');
+    assert.equal(JSON.parse(w.read('.mcp.json')).mcpServers['ainoflow-inbox'], undefined, 'the inbox on the project key, written by an older setup, is taken away');
     const narrow = await w.run(['demo', '--features', 'chat']);
     assert.equal(narrow.status, 0, narrow.stderr);
     assert.deepEqual(servers(w, '.mcp.json'), ['tool', 'ainoflow-messaging']);
@@ -143,11 +146,11 @@ test('--features records a narrower choice, takes away what setup wrote for the 
     assert.deepEqual(servers(w, '.mcp.json'), ['tool', 'ainoflow-messaging']);
     assert.match((await w.run()).stdout, /as chosen with --features/, 'a rerun keeps the choice');
 
-    for (const bad of ['mail', 'chat,nothing', '']) {
+    for (const bad of ['inbox', 'chat,nothing', '']) {
       const refused = await w.run(['demo', '--features', bad]);
       assert.equal(refused.status, 1, bad);
     }
-    assert.match((await w.run(['demo', '--features', 'mail'])).stderr, /mail connects only on a key of its own: --mail <label>/);
+    assert.match((await w.run(['demo', '--features', 'inbox'])).stderr, /inbox connects only on a key of its own: --inbox <label>/);
 
     const all = await w.run(['demo', '--features', 'all']);
     assert.equal(all.status, 0, all.stderr);
@@ -181,35 +184,35 @@ test('--servers sets a mode per group: data for every session, chat only for the
   } finally { w.done(); }
 });
 
-test('mail connects only on a key of its own that reaches none of the project key\'s projects', async () => {
+test('the inbox connects only on a key of its own that reaches none of the project key\'s projects', async () => {
   const w = await world({ groups: PACK });
   try {
-    assert.match((await w.run(['demo', '--mail', 'demo'])).stderr, /a key of its own under another label/);
-    const missing = await w.run(['demo', '--mail', 'demo-mail']);
+    assert.match((await w.run(['demo', '--inbox', 'demo'])).stderr, /a key of its own under another label/);
+    const missing = await w.run(['demo', '--inbox', 'demo-inbox']);
     assert.equal(missing.status, 1);
-    assert.match(missing.stderr, /no key for the mail label "demo-mail"/);
+    assert.match(missing.stderr, /no key for the inbox label "demo-inbox"/);
     assert.equal(existsSync(w.at('.ainoflow', 'config.json')), false, 'a refused choice is not recorded');
 
-    w.mailbox('demo-mail', [{ id: 'm', name: 'Mailbox', level: 'read', isHome: true }, { id: 'p', name: 'Demo', level: 'read' }]);
-    const shared = await w.run(['demo', '--mail', 'demo-mail']);
+    w.mailbox('demo-inbox', [{ id: 'm', name: 'Mailbox', level: 'read', isHome: true }, { id: 'p', name: 'Demo', level: 'read' }]);
+    const shared = await w.run(['demo', '--inbox', 'demo-inbox']);
     assert.equal(shared.status, 1);
     assert.match(shared.stderr, /reaches Demo too/);
-    assert.equal(existsSync(w.at('.ainoflow', 'mail.mcp.json')), false);
+    assert.equal(existsSync(w.at('.ainoflow', 'inbox.mcp.json')), false);
 
-    w.mailbox('demo-mail');
-    const result = await w.run(['demo', '--mail', 'demo-mail']);
+    w.mailbox('demo-inbox');
+    const result = await w.run(['demo', '--inbox', 'demo-inbox']);
     assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(JSON.parse(w.read('.ainoflow', 'mail.mcp.json')), { mcpServers: { 'ainoflow-inbox': { type: 'http', url: mcp('inbox'), headersHelper: `${HELPER} demo-mail` } } });
+    assert.deepEqual(JSON.parse(w.read('.ainoflow', 'inbox.mcp.json')), { mcpServers: { 'ainoflow-inbox': { type: 'http', url: mcp('inbox'), headersHelper: `${HELPER} demo-inbox` } } });
     assert.doesNotMatch(w.read('.mcp.json'), /inbox/);
     assert.doesNotMatch(w.read('.codex', 'config.toml'), /inbox/);
-    assert.deepEqual(JSON.parse(w.read('.ainoflow', 'config.json')), { label: 'demo', mail: { label: 'demo-mail' } });
-    assert.match(result.stdout, /claude --strict-mcp-config --mcp-config \.ainoflow\/mail\.mcp\.json/);
+    assert.deepEqual(JSON.parse(w.read('.ainoflow', 'config.json')), { label: 'demo', inbox: { label: 'demo-inbox' } });
+    assert.match(result.stdout, /claude --strict-mcp-config --mcp-config \.ainoflow\/inbox\.mcp\.json/);
     assert.doesNotMatch(result.stdout + result.stderr, /example-(secret|mail)/);
-    assert.match((await w.run()).stdout, /kept: \.ainoflow\/mail\.mcp\.json server "ainoflow-inbox"/);
+    assert.match((await w.run()).stdout, /kept: \.ainoflow\/inbox\.mcp\.json server "ainoflow-inbox"/);
 
-    const off = await w.run(['demo', '--no-mail']);
+    const off = await w.run(['demo', '--no-inbox']);
     assert.equal(off.status, 0, off.stderr);
-    assert.equal(existsSync(w.at('.ainoflow', 'mail.mcp.json')), false);
+    assert.equal(existsSync(w.at('.ainoflow', 'inbox.mcp.json')), false);
     assert.deepEqual(JSON.parse(w.read('.ainoflow', 'config.json')), { label: 'demo' });
   } finally { w.done(); }
 });

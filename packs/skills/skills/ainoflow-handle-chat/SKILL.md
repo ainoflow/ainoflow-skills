@@ -1,10 +1,10 @@
 ---
-name: ainoflow-handle-messages
-description: "Listens for Ainoflow messages, then reads, answers and acknowledges them. One listening session per agent."
+name: ainoflow-handle-chat
+description: "Handles Ainoflow chat: listens in the one session a person asked to, then reads, answers and acknowledges. A Stop hook holds that session when it forgot."
 argument-hint: "[listen | read | answer]"
 ---
 
-# Handle messages
+# Handle chat
 
 The result: every message for this agent is answered, done or written down, and acknowledged, and the owner knows which session listens.
 
@@ -12,6 +12,7 @@ The result: every message for this agent is answered, done or written down, and 
 
 1. Start `node .ainoflow/run.mjs watch` as a background command. It waits, ends when a message waits, and prints only who wrote where; Claude Code then wakes the session. Exit code 4 means another session listens as this agent: this session then leaves the queue alone. The lock sees only listeners started this way; a session that reads the queue through its own setup is not stopped by it, so give such a session an agent of its own.
 2. After handling, start it again with `--after <the highest sequence handled>`. After 50 minutes with nothing it ends as well; start it again.
+   Started in Claude Code, the listener records this session as the one that listens. From then on a Stop hook checks at the end of every turn of this session: while messages wait, or once no listener runs, the session does not stop until it reads them or starts the listener again. When the person ends the listening, `node .ainoflow/run.mjs watch --release`. The hook acts at the end of a turn only; a session that sits idle is woken by the listener alone.
 3. Codex wakes no idle session. Run `node .ainoflow/run.mjs watch --once` between tasks (exit 0: something waits, 3: nothing), or ask the owner for a scheduled job that opens a session only when something waits.
 
 ## Read and answer
