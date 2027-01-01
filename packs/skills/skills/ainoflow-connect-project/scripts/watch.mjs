@@ -57,8 +57,14 @@ if (!values.once) {
   const session = process.env.CLAUDE_CODE_SESSION_ID;
   if (session) writePrivate(listenerPath(label, me.id), `${JSON.stringify({ session, agentId: me.id, agent: shown })}\n`);
   else if (process.env.CLAUDECODE) console.error('note: this Claude Code passes no session id to commands, so no Stop hook keeps this session listening: start the listener again yourself after each wake.');
+  // Each beat keeps the lock fresh, and ends this listener when another took the lock over: two listeners that took
+  // an abandoned lock at the same moment are one again within a beat.
   setInterval(() => {
-    try { if (readFileSync(lock, 'utf8') === String(process.pid)) { const now = new Date(); utimesSync(lock, now, now); } } catch { /* taken over */ }
+    let mine = false;
+    try { mine = readFileSync(lock, 'utf8') === String(process.pid); } catch { /* gone */ }
+    if (!mine) fail(`Another session took over listening as ${shown}. This session does not read the queue: look with messaging_history.`, 4);
+    const now = new Date();
+    try { utimesSync(lock, now, now); } catch { /* gone between the read and the touch */ }
   }, BEAT_MS).unref();
   process.on('exit', () => {
     try { if (readFileSync(lock, 'utf8') === String(process.pid)) rmSync(lock); } catch { /* already gone */ }
@@ -71,6 +77,11 @@ const after = Number(values.after);
 const until = Date.now() + Number(values.minutes) * 60_000;
 const headers = { Authorization: `Bearer ${stored.key}`, 'X-Agent': me.id };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Retry-After in seconds or as an HTTP date, kept between 1 second and 5 minutes; 30 seconds when it says neither.
+function retryAfter(value) {
+  const seconds = /^\d+$/.test(value ?? '') ? Number(value) : (Date.parse(value ?? '') - Date.now()) / 1000;
+  return Math.min(300, Math.max(1, Number.isFinite(seconds) ? seconds : 30)) * 1000;
+}
 
 let failures = 0;
 do {
@@ -83,7 +94,7 @@ do {
     await pause(Math.min(60_000, 2 ** failures * 1000));
     continue;
   }
-  if (response.status === 429) { await pause(Number(response.headers.get('retry-after') ?? 30) * 1000); continue; }
+  if (response.status === 429) { await pause(retryAfter(response.headers.get('retry-after'))); continue; }
   if (!response.ok) fail(`Ainoflow refused the listener: ${await refusal(response)}`);
   failures = 0;
   const items = ((await response.json()).items ?? []).filter((item) => item.sequence > after);

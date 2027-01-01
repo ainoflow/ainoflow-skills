@@ -30,4 +30,4 @@ The result: this project's sessions reach Ainoflow over MCP with a key that neve
 
 - `node .ainoflow/run.mjs watch --once` ends with exit code 0 or 3 and no error.
 - In the restarted session `messaging_guide` answers, and `messaging_directory` lists this agent.
-- `git grep -n -E "akv1\.|alnk_"` finds nothing, and the link file is gone.
+- `git grep -n -E "akv1\.|alnk_" -- .ainoflow .mcp.json .claude/settings.json .codex` finds nothing in the files setup wrote, and the link file is gone.

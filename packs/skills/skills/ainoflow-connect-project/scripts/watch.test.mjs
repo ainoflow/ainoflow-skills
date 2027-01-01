@@ -147,6 +147,37 @@ test('started in a Claude Code session it records that session as the listener; 
   } finally { s.close(); k.done(); }
 });
 
+test('a listener whose lock another took over ends with code 4 within a beat', async () => {
+  const k = keys();
+  const s = await server(() => { /* holds every read open */ });
+  const lock = join(k.dir, 'demo.agent-1.watch.lock');
+  const first = start([], { AINOFLOW_API_BASE: s.base, AINOFLOW_KEY_DIR: k.dir, AINOFLOW_WATCH_BEAT_MS: '50' });
+  try {
+    for (let i = 0; i < 100 && !existsSync(lock); i++) await new Promise((r) => setTimeout(r, 20));
+    writeFileSync(lock, String(process.pid));
+    const result = await first.ended;
+    assert.equal(result.status, 4);
+    assert.match(result.stderr, /Another session took over listening as demo\/root/);
+    assert.equal(readFileSync(lock, 'utf8'), String(process.pid), 'the new holder keeps its lock');
+  } finally { first.child.kill(); s.close(); k.done(); }
+});
+
+test('a 429 with Retry-After as a date waits, instead of asking again at once', async () => {
+  const k = keys();
+  const times = [];
+  const s = await server((req, res, n) => {
+    times.push(Date.now());
+    if (n === 1) return res.writeHead(429, { 'Retry-After': new Date(Date.now() + 1000).toUTCString() }).end();
+    json(res, 200, { items: [message(1)] });
+  });
+  try {
+    const result = await start([], { AINOFLOW_API_BASE: s.base, AINOFLOW_KEY_DIR: k.dir }).ended;
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(times.length, 2);
+    assert.ok(times[1] - times[0] >= 900, `waited ${times[1] - times[0]} ms`);
+  } finally { s.close(); k.done(); }
+});
+
 test('an agent the key does not have is refused before it listens', async () => {
   const k = keys();
   const s = await server((req, res) => json(res, 200, { items: [] }));
