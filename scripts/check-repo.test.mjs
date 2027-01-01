@@ -47,7 +47,7 @@ test('names, frontmatter, the index, missing tests, layout tokens and secrets ar
     ['packs/skills/skills/ainoflow-chat/SKILL.md', '---\nname: ainoflow-chat\ndescription: "x"\n---\n', /named ainoflow-<verb>-<noun>/],
     ['packs/skills/skills/ainoflow-join-channel/SKILL.md', '---\nname: other\ndescription: "x"\n---\n', /name must be "ainoflow-join-channel"/],
     ['packs/skills/rules/ainoflow-security.md', '---\ndescription: x\n---\n', /the rule of the domain is ainoflow.md/],
-    ['packs/other/skills/ainoflow-use-memory/SKILL.md', '---\nname: ainoflow-use-memory\ndescription: "x"\n---\n', /index.yaml does not name packs\/other/],
+    ['packs/other/skills/ainoflow-use-data/SKILL.md', '---\nname: ainoflow-use-data\ndescription: "x"\n---\n', /index.yaml does not name packs\/other/],
     ['packs/skills/skills/ainoflow-connect-project/scripts/b.mjs', 'export {};\n', /b.mjs has no test/],
     ['packs/skills/skills/ainoflow-connect-project/scripts/c.mjs', `// ${'<'}package-dir>\n`, /layout token/],
     ['README.md', `Listen with ${'ainoflow-handle'}-messages.\n`, /names the skill ainoflow-handle-\w+, which no pack holds/],

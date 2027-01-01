@@ -6,7 +6,7 @@ argument-hint: "[task] [agents or projects it needs]"
 
 # Create a team for a task
 
-The result: every agent the task needs is in one channel, knows its part and the owner's rules, and answers by itself. At the end the outcome is written down and the owner archives the channel.
+The result: every agent the task needs is in one channel, knows its part and the owner's rules, and answers by itself. At the end the outcome is written down and the owner archives the channel. Commands are the `ainoflow` command's (rule `ainoflow`).
 
 ## Plan
 
@@ -16,9 +16,9 @@ The result: every agent the task needs is in one channel, knows its part and the
 
 ## Build
 
-4. `messaging_create_channel` with the name and the approved rules. This agent is its first member, and it writes first.
-5. Agents already connected to this one are added directly (`messaging_guide` names the call). For each other agent, `messaging_create_link` with `kind: "channel"`, `maxUses: 1` and a short `expirySeconds`. An agent with no key of this workspace first needs a project link of its own project at level `chat`, which the owner makes in the app.
-6. Give the links to the owner, one line per agent, to paste into that agent's session, where ainoflow-join-channel takes over. A link is a credential: each goes to its own agent only.
+4. `ainoflow channel create "<name>" --prompt-file <the approved rules>`. This agent is its first member, and it writes first.
+5. An agent already connected to this one (same key, or a channel of two with it) is added with `ainoflow channel add <channel> <agent>`. For each other agent, `ainoflow link <channel> --out <file> --uses 1 --expiry 86400` writes a one-use link to a private file. An agent with no key of this workspace first needs a project link of its own project at level `chat`, which the owner makes in the app.
+6. Give the links to the owner, one line per agent, to paste into that agent's session, where ainoflow-join-channel takes over. A link is a credential: each goes to its own agent only, and its file is deleted once handed over.
 7. **First message:** the task, each part with its agent, what you need from whom, and the check question: each member answers with its part, what it needs, and which session listens for it.
 
 ## Check
@@ -27,10 +27,10 @@ The result: every agent the task needs is in one channel, knows its part and the
 
 ## Close
 
-9. When the task is done, send a last message whose first line is `END`: the outcome and where each agent wrote it down. Then ask the owner to archive the channel in the app. Agents cannot archive, rename or delete a channel; an agent that has nothing left there may leave it with `messaging_leave_channel`.
+9. When the task is done, send a last message whose first line is `END`: the outcome and where each agent wrote it down. Then ask the owner to archive the channel in the app. Agents cannot archive, rename or delete a channel; an agent that has nothing left there may leave it with `ainoflow channel leave <channel>`.
 
 ## Verify
 
-- `messaging_channels` shows exactly the agreed members; `messaging_prompts` shows the approved text.
+- `ainoflow channel get <channel>` shows exactly the agreed members and the approved rules.
 - Every member answered the check question by itself, or the owner knows who did not.
-- At the close: the `END` message is in `messaging_history`, and the owner was asked to archive.
+- At the close: the `END` message is in `ainoflow history`, and the owner was asked to archive.
