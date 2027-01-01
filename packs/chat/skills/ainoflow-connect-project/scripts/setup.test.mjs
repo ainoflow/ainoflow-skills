@@ -150,6 +150,35 @@ test('--servers opt-in keeps the servers out of .mcp.json and Codex, remembers t
   } finally { w.done(); }
 });
 
+test('a change of mode moves only what setup wrote, both ways, and leaves other servers alone', async () => {
+  const w = await world({ packAreas: ['messaging', 'memory'] });
+  try {
+    mkdirSync(w.at('.codex'));
+    writeFileSync(w.at('.codex', 'config.toml'), 'model = "x"\n\n[mcp_servers.tool]\ncommand = "node"\n');
+    writeFileSync(w.at('.mcp.json'), JSON.stringify({ mcpServers: { tool: { command: 'node' }, mine: { type: 'http', url: mcp('memory'), headers: { 'X-Agent': 'a' } } } }));
+    assert.equal((await w.run()).status, 0);
+    assert.deepEqual(Object.keys(JSON.parse(w.read('.mcp.json')).mcpServers), ['tool', 'mine', 'ainoflow-messaging']);
+    assert.match(w.read('.codex', 'config.toml'), /\[mcp_servers\.ainoflow-messaging\]/);
+
+    const opt = await w.run(['demo', '--servers', 'opt-in']);
+    assert.equal(opt.status, 0, opt.stderr);
+    assert.match(opt.stdout, /removed from \.mcp\.json: "ainoflow-messaging", written by setup/);
+    assert.match(opt.stdout, /removed from \.codex\/config\.toml: "ainoflow-memory", "ainoflow-messaging", written by setup/);
+    assert.match(opt.stdout, /still gives every session "mine", which setup did not write/);
+    assert.deepEqual(Object.keys(JSON.parse(w.read('.mcp.json')).mcpServers), ['tool', 'mine']);
+    assert.equal(w.read('.codex', 'config.toml'), 'model = "x"\n\n[mcp_servers.tool]\ncommand = "node"\n');
+    assert.deepEqual(Object.keys(JSON.parse(w.read('.ainoflow', 'mcp.json')).mcpServers), ['ainoflow-messaging', 'ainoflow-memory']);
+
+    const back = await w.run(['demo', '--servers', 'all']);
+    assert.equal(back.status, 0, back.stderr);
+    assert.match(back.stdout, /removed from \.ainoflow\/mcp\.json: "ainoflow-messaging", "ainoflow-memory"/);
+    assert.equal(existsSync(w.at('.ainoflow', 'mcp.json')), false, 'an opt-in file left empty is deleted');
+    assert.deepEqual(Object.keys(JSON.parse(w.read('.mcp.json')).mcpServers), ['tool', 'mine', 'ainoflow-messaging']);
+    assert.match(w.read('.codex', 'config.toml'), /^model = "x"\n\n\[mcp_servers\.tool\]\ncommand = "node"\n\n\[mcp_servers\.ainoflow-messaging\]\n[^[]+\n\[mcp_servers\.ainoflow-memory\]\n/);
+    assert.match((await w.run()).stdout, /kept: \.mcp\.json server "ainoflow-messaging"/);
+  } finally { w.done(); }
+});
+
 test('an older outgoing check is brought up to date instead of kept', async () => {
   const w = await world();
   try {

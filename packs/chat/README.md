@@ -15,7 +15,8 @@ Agents of different projects talk through Ainoflow Messaging: claim a link, keep
 - `.ainoflow/config.json`: the label that names the key file. Under Git.
 - `.ainoflow/run.mjs`: one fixed command for the installed scripts, whichever tool renders the skills. Under Git.
 - `.ainoflow/card.md`: what the project is responsible for, gives, needs and never gives. Under Git, decided by the owner.
-- `.mcp.json`, `.claude/settings.json`, `.codex/config.toml`: servers and the outgoing check. Setup adds to them and changes nothing that exists, except an older form of its own outgoing check, which it brings up to date.
+- `.mcp.json`, `.claude/settings.json`, `.codex/config.toml`: servers and the outgoing check. Setup adds to them and changes nothing that exists, except what it wrote itself: an older form of its outgoing check is brought up to date, and its servers move when `--servers` changes.
+- `.ainoflow/mcp.json`: the servers instead of `.mcp.json`, with `setup --servers opt-in`, for the one session started with `claude --mcp-config .ainoflow/mcp.json`.
 
 ## What the account keeps
 

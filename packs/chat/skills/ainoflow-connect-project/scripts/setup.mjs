@@ -8,12 +8,14 @@
 //   .mcp.json               Claude Code: one server per area, headers from run.mjs; every session of the project loads it
 //   .ainoflow/mcp.json      the same servers instead, with --servers opt-in: only a session started with
 //                           `claude --mcp-config .ainoflow/mcp.json` loads them, so automated runs never do
+// A server setup wrote in the place the mode does not use (same address and the headers command of run.mjs) is
+// taken away there; every other server, hook and line is left as it is.
 //   .claude/settings.json   Claude Code: the check of outgoing messages before messaging_send and messaging_create_channel;
 //                           an older form of that check setup wrote is brought up to date
 //   .codex/config.toml      Codex: the same servers
 // The areas come from the pack (pack.json beside this folder) and the addresses from whoami, never from this file.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -86,6 +88,21 @@ if (level === 'chat' && wanted.some((area) => area !== 'messaging')) {
 const areas = wanted.map((area) => me.areas?.find((entry) => entry.area === area)).filter(Boolean);
 if (!areas.length) fail('whoami named none of the areas of this pack.');
 
+// Every address the key knows, so that a server setup wrote for an area the pack no longer connects is found too.
+const known = (me.areas ?? []).map((entry) => entry.mcp).filter(Boolean);
+const shownPath = (file) => file.replaceAll('\\', '/');
+function dropOurs(file) {
+  const path = at(file);
+  if (!existsSync(path)) return;
+  const data = readJson(path);
+  const names = Object.entries(data.mcpServers ?? {}).filter(([, server]) => known.includes(server?.url) && server?.headersHelper === HELPER).map(([name]) => name);
+  if (!names.length) return;
+  for (const name of names) delete data.mcpServers[name];
+  if (file !== '.mcp.json' && !Object.keys(data.mcpServers).length && Object.keys(data).length === 1) rmSync(path);
+  else writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+  report.push(`removed from ${shownPath(file)}: ${names.map((name) => `"${name}"`).join(', ')}, written by setup, since the servers are now ${servers === 'opt-in' ? 'opt-in' : 'for every session'}`);
+}
+
 // Claude Code: the servers, in .mcp.json or the opt-in file, and the outgoing check.
 let messagingName = 'ainoflow-messaging';
 if (!values['no-claude']) {
@@ -109,9 +126,10 @@ if (!values['no-claude']) {
     }
   }
   if (changed) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, `${JSON.stringify(mcp, null, 2)}\n`); }
+  dropOurs(optIn ? '.mcp.json' : join('.ainoflow', 'mcp.json'));
   if (optIn) {
-    const shared = Object.entries(readJson(at('.mcp.json')).mcpServers ?? {}).filter(([, server]) => areas.some((area) => area.mcp === server?.url));
-    if (shared.length) report.push(`warning: .mcp.json still gives every session ${shared.map(([name]) => `"${name}"`).join(', ')}; remove them there to keep the servers opt-in`);
+    const shared = Object.entries(readJson(at('.mcp.json')).mcpServers ?? {}).filter(([, server]) => known.includes(server?.url));
+    if (shared.length) report.push(`warning: .mcp.json still gives every session ${shared.map(([name]) => `"${name}"`).join(', ')}, which setup did not write; remove them there to keep the servers opt-in`);
   }
 
   const settingsPath = at('.claude', 'settings.json');
@@ -128,8 +146,27 @@ if (!values['no-claude']) {
   } else report.push('kept: .claude/settings.json outgoing check');
 }
 
-// Codex: .codex/config.toml, appended to and never rewritten. It is loaded by every Codex session, so opt-in writes none.
-if (optIn && !values['no-codex']) report.push('note: with --servers opt-in no Codex servers are written, since every Codex session of the project would load them');
+// Codex: .codex/config.toml, appended to and never rewritten. It is loaded by every Codex session, so opt-in writes
+// none, and takes away the blocks setup wrote there, exactly as it wrote them.
+if (optIn && !values['no-codex']) {
+  const path = at('.codex', 'config.toml');
+  if (existsSync(path)) {
+    let text = readFileSync(path, 'utf8');
+    const removed = [];
+    for (const url of known) {
+      const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const block = new RegExp(`(?:\\r?\\n)?\\[mcp_servers\\.(ainoflow-[a-z]+)\\]\\r?\\nurl = "${escape(url)}"\\r?\\nhttp_headers_helper = "${escape(HELPER)}"\\r?\\n?`);
+      const match = text.match(block);
+      if (match) { removed.push(match[1]); text = text.replace(block, '\n'); }
+    }
+    if (removed.length) {
+      text = text.replace(/^\s+/, '').replace(/\n{3,}/g, '\n\n').replace(/\s*$/, '\n');
+      if (text.trim()) writeFileSync(path, text); else rmSync(path);
+      report.push(`removed from .codex/config.toml: ${removed.map((name) => `"${name}"`).join(', ')}, written by setup, since the servers are now opt-in`);
+    }
+  }
+  report.push('note: with --servers opt-in no Codex servers are written, since every Codex session of the project would load them');
+}
 if (!values['no-codex'] && !optIn) {
   const path = at('.codex', 'config.toml');
   let text = existsSync(path) ? readFileSync(path, 'utf8') : '';
