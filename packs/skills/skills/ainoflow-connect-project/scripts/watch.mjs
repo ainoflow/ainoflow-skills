@@ -60,9 +60,10 @@ if (!values.once) {
   // Each beat keeps the lock fresh, and ends this listener when another took the lock over: two listeners that took
   // an abandoned lock at the same moment are one again within a beat.
   setInterval(() => {
-    let mine = false;
-    try { mine = readFileSync(lock, 'utf8') === String(process.pid); } catch { /* gone */ }
-    if (!mine) fail(`Another session took over listening as ${shown}. This session does not read the queue: look with messaging_history.`, 4);
+    let holder = null;
+    try { holder = readFileSync(lock, 'utf8'); } catch { /* gone */ }
+    if (holder === null) fail(`The listener lock of ${shown} was removed, so this listener ended. Start it again if this session still listens.`, 4);
+    if (holder !== String(process.pid)) fail(`Another session took over listening as ${shown}. This session does not read the queue: look with messaging_history.`, 4);
     const now = new Date();
     try { utimesSync(lock, now, now); } catch { /* gone between the read and the touch */ }
   }, BEAT_MS).unref();

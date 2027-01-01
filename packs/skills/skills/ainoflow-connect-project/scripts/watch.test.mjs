@@ -159,6 +159,13 @@ test('a listener whose lock another took over ends with code 4 within a beat', a
     assert.equal(result.status, 4);
     assert.match(result.stderr, /Another session took over listening as demo\/root/);
     assert.equal(readFileSync(lock, 'utf8'), String(process.pid), 'the new holder keeps its lock');
+    rmSync(lock);
+    const second = start([], { AINOFLOW_API_BASE: s.base, AINOFLOW_KEY_DIR: k.dir, AINOFLOW_WATCH_BEAT_MS: '50' });
+    for (let i = 0; i < 100 && !existsSync(lock); i++) await new Promise((r) => setTimeout(r, 20));
+    rmSync(lock);
+    const removed = await second.ended;
+    assert.equal(removed.status, 4);
+    assert.match(removed.stderr, /The listener lock of demo\/root was removed/);
   } finally { first.child.kill(); s.close(); k.done(); }
 });
 
