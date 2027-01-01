@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { agentOf, projectDir, readKeyFile, writeKeyFile } from './keyfile.mjs';
+import { agentOf, projectDir, readKeyFile, writeKeyFile } from '../lib/keyfile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const temp = () => mkdtempSync(join(tmpdir(), 'ainoflow-keyfile-'));
@@ -37,7 +37,7 @@ test('the project folder is found from a subfolder, and the label comes from its
     mkdirSync(join(dir, 'src', 'deep'), { recursive: true });
     writeFileSync(join(dir, '.ainoflow', 'config.json'), '{ "label": "demo" }');
     assert.equal(projectDir(join(dir, 'src', 'deep')), dir);
-    const script = `import { projectLabel } from ${JSON.stringify(pathToFileURL(join(here, 'keyfile.mjs')).href)}; console.log(projectLabel(process.argv[1]));`;
+    const script = `import { projectLabel } from ${JSON.stringify(pathToFileURL(join(here, '..', 'lib', 'keyfile.mjs')).href)}; console.log(projectLabel(process.argv[1]));`;
     const label = (args, env = {}) => spawnSync(process.execPath, ['--input-type=module', '-e', script, ...args], { cwd: join(dir, 'src'), encoding: 'utf8', env: { ...process.env, AINOFLOW_LABEL: '', AINOFLOW_PROJECT_DIR: '', ...env } });
     assert.equal(label([]).stdout.trim(), 'demo');
     assert.equal(label(['other']).stdout.trim(), 'other');

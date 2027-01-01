@@ -4,8 +4,8 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { call, keyFor, retryAfter } from './client.mjs';
-import { Stop } from './keyfile.mjs';
+import { call, keyFor, retryAfter } from '../lib/client.mjs';
+import { Stop } from '../lib/keyfile.mjs';
 
 const key = 'akv1.example-secret-key';
 async function server(handler) {

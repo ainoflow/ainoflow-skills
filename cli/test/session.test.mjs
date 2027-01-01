@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { Stop } from './keyfile.mjs';
-import { context, needArea } from './session.mjs';
+import { Stop } from '../lib/keyfile.mjs';
+import { context, needArea } from '../lib/session.mjs';
 
 function project(config) {
   const dir = mkdtempSync(join(tmpdir(), 'ainoflow-session-'));

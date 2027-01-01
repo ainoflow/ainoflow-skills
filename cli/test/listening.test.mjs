@@ -27,7 +27,7 @@ async function world() {
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${http.address().port}`;
   const hook = (input) => new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(here, 'listening.mjs')], { cwd: project, env: { ...process.env, AINOFLOW_API_BASE: base, AINOFLOW_KEY_DIR: keys, AINOFLOW_PROJECT_DIR: project, AINOFLOW_LABEL: '' } });
+    const child = spawn(process.execPath, [join(here, '..', 'lib', 'listening.mjs')], { cwd: project, env: { ...process.env, AINOFLOW_API_BASE: base, AINOFLOW_KEY_DIR: keys, AINOFLOW_PROJECT_DIR: project, AINOFLOW_LABEL: '' } });
     let stdout = '', stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });

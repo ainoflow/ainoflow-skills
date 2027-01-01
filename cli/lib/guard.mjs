@@ -15,7 +15,8 @@ export const CREDENTIALS = [
   ['a private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ['a bearer credential', /\bBearer\s+[\w.~+/-]{20,}/],
 ];
-const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+// An address ends in a top-level domain of letters, so a package and its version (name@1.2.3, cli@x.y.z) is none.
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b/g;
 const ALWAYS_ALLOWED = new Set(['git@github.com']);
 
 // What in the text must stay here. secretsOnly checks credentials only; allowedEmails are addresses the owner allowed.

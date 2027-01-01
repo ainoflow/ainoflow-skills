@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const skill = dirname(dirname(fileURLToPath(import.meta.url)));
+const lib = join(dirname(fileURLToPath(import.meta.url)), '..', 'lib');
 const key = 'akv1.example-secret-key';
 const mailKey = 'akv1.example-inbox-key';
 const mcp = (area) => `https://mcp.example.test/mcp/v1/${area === 'storage' ? 'storage/json' : area}`;
@@ -15,14 +15,14 @@ const areas = ['storage', 'files', 'memory', 'inbox', 'messaging', 'guard'].map(
 const HELPER = 'node .ainoflow/run.mjs headers';
 const CHAT = { chat: { areas: ['messaging'], level: 'chat' } };
 const SMALL = { chat: { areas: ['messaging'], level: 'chat' }, data: { areas: ['memory'], level: 'read' } };
-const PACK = JSON.parse(readFileSync(join(skill, 'pack.json'), 'utf8')).groups;
+const PACK = JSON.parse(readFileSync(join(lib, 'pack.json'), 'utf8')).groups;
 const servers = (w, file) => Object.keys(JSON.parse(w.read(file)).mcpServers);
 
-// A copy of this skill with chosen groups, a project folder, a key folder and a whoami stand-in that answers each key.
+// A copy of the command's code with chosen groups, a project folder, a key folder and a whoami stand-in that answers each key.
 async function world({ groups = CHAT, level = 'write' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ainoflow-setup-'));
-  const copy = join(dir, 'skill');
-  cpSync(skill, copy, { recursive: true });
+  const copy = join(dir, 'lib');
+  cpSync(lib, copy, { recursive: true });
   writeFileSync(join(copy, 'pack.json'), JSON.stringify({ groups }));
   const project = join(dir, 'project');
   const keys = join(dir, 'keys');
@@ -38,7 +38,7 @@ async function world({ groups = CHAT, level = 'write' } = {}) {
   });
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
   const run = (args = ['demo']) => new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(copy, 'scripts', 'setup.mjs'), ...args], { cwd: project, env: { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: keys, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', AINOFLOW_PROJECT_DIR: '' } });
+    const child = spawn(process.execPath, [join(copy, 'setup.mjs'), ...args], { cwd: project, env: { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: keys, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', AINOFLOW_PROJECT_DIR: '' } });
     let stdout = '', stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
@@ -327,12 +327,12 @@ test('the hook blocks a private name from a subfolder, and blocks everything whe
   const w = await world();
   try {
     assert.equal((await w.run()).status, 0);
-    cpSync(w.copy, w.at('.claude', 'skills', 'ainoflow-connect-project'), { recursive: true });
     writeFileSync(join(w.keys, 'demo.names'), 'North Star Bakery\n');
     mkdirSync(w.at('src', 'deep'), { recursive: true });
     const command = JSON.parse(w.read('.claude', 'settings.json')).hooks.PreToolUse[0].hooks[0].command;
     const call = (body) => JSON.stringify({ tool_name: 'mcp__ainoflow-messaging__messaging_send', tool_input: { body } });
-    const hook = (input, cwd = w.at('src', 'deep')) => spawnSync('bash', ['-c', command], { cwd, input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: w.at(), AINOFLOW_KEY_DIR: w.keys, AINOFLOW_LABEL: '', AINOFLOW_PROJECT_DIR: '' } });
+    let cli = join(w.copy, 'cli.mjs');
+    const hook = (input, cwd = w.at('src', 'deep')) => spawnSync('bash', ['-c', command], { cwd, input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: w.at(), AINOFLOW_KEY_DIR: w.keys, AINOFLOW_LABEL: '', AINOFLOW_PROJECT_DIR: '', AINOFLOW_CLI: cli, PATH: dirname(process.execPath) } });
     const denied = hook(call('North Star Bakery wants a quote'));
     assert.equal(denied.status, 0, denied.stderr);
     assert.equal(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision, 'deny');
@@ -341,7 +341,7 @@ test('the hook blocks a private name from a subfolder, and blocks everything whe
     assert.equal(clean.stdout, '');
     rmSync(w.at('.ainoflow', 'config.json'));
     assert.equal(hook(call('The release is ready')).status, 2, 'no label blocks the call');
-    rmSync(w.at('.claude', 'skills'), { recursive: true });
-    assert.equal(hook(call('The release is ready')).status, 2, 'no installed skills block the call');
+    cli = '';
+    assert.equal(hook(call('The release is ready')).status, 2, 'no installed command blocks the call');
   } finally { w.done(); }
 });

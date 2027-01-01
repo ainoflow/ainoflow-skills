@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { check, privateNames, problems, strings } from './guard.mjs';
+import { check, privateNames, problems, strings } from '../lib/guard.mjs';
 
 const key = `${'akv1.'}abcdefghijklmnop`;
 function keys(names) {
@@ -18,6 +18,8 @@ test('credentials, addresses and names are found by kind; allowed addresses and 
   assert.deepEqual(problems('write to help@example.com'), ['holds an email address']);
   assert.deepEqual(problems('write to Help@Example.com', [], { allowedEmails: ['help@example.com'] }), []);
   assert.deepEqual(problems('git@github.com:org/repo.git'), []);
+  assert.deepEqual(problems('install @ainoflow/cli@1.2.3 or @ainoflow/cli@x.y.z'), [], 'a package with its version is no address');
+  assert.deepEqual(problems('write to ops@mail.example.co.uk'), ['holds an email address']);
   assert.deepEqual(problems('North Star Bakery asked', ['North Star Bakery']), ['names "North Star Bakery" from the private list']);
   assert.deepEqual(problems('the northstar project', ['North Star']), ['names "North Star" from the private list'], 'a name written without its space is still the name');
   assert.deepEqual(problems('a northern star', ['North Star']), []);

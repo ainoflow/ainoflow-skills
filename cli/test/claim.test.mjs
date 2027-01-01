@@ -31,7 +31,7 @@ async function withServer(answer, body) {
 
 function run(args, env) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(here, 'claim.mjs'), ...args], { env: { ...process.env, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', ...env } });
+    const child = spawn(process.execPath, [join(here, '..', 'lib', 'claim.mjs'), ...args], { env: { ...process.env, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', ...env } });
     let stdout = '', stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });

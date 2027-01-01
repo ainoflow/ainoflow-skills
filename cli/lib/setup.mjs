@@ -2,7 +2,7 @@
 // Connects this project to Ainoflow after its key is stored: adds what is missing, and changes only what it wrote itself.
 //   node setup.mjs [label] [--features <group,...> | all] [--servers all | opt-in | <group>=all|opt-in,...]
 //                  [--inbox <inbox label> | --no-inbox] [--dir <project root>] [--no-claude] [--no-codex]
-// The groups of areas are the pack's (pack.json beside this folder); the addresses come from whoami, never from here.
+// The groups of areas are the pack's (pack.json beside this file); the addresses come from whoami, never from here.
 //   Without --features every group the key's level allows is connected, and a group a later version adds joins at the
 //   next setup. --features records a narrower choice, which later versions keep. A group marked ownKey (inbox) connects
 //   only with --inbox, on a key of its own whose projects share none with the project key's.
@@ -66,7 +66,7 @@ const rank = (level) => LEVELS.indexOf(level);
 const quoted = (names) => names.map((name) => `"${name}"`).join(', ');
 
 // The groups of the pack, and the choices: given now, else kept in the config, else the default.
-const groups = JSON.parse(readFileSync(join(here, '..', 'pack.json'), 'utf8')).groups;
+const groups = JSON.parse(readFileSync(join(here, 'pack.json'), 'utf8')).groups;
 const shared = Object.keys(groups).filter((group) => !groups[group].ownKey);
 const config = readJson('.ainoflow/config.json');
 const label = positionals[0] ?? config.label;
@@ -117,7 +117,7 @@ else if (readFileSync(at(runPath), 'utf8') !== run) {
   else report.push('kept: .ainoflow/run.mjs is not the one setup writes; compare it with scripts/project-run.mjs');
 }
 if (!existsSync(at('.ainoflow/card.md'))) {
-  writeText('.ainoflow/card.md', readFileSync(join(here, '..', 'templates', 'agent-card.md'), 'utf8').replaceAll('<project>', label), 'added, to be filled with the owner');
+  writeText('.ainoflow/card.md', readFileSync(join(here, 'templates', 'agent-card.md'), 'utf8').replaceAll('<project>', label), 'added, to be filled with the owner');
 }
 
 // Which groups the project key reaches, at which addresses.

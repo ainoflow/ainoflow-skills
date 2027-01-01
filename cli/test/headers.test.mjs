@@ -11,7 +11,7 @@ function run(text, { args = ['demo'], env = {}, cwd } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ainoflow-headers-'));
   try {
     if (text !== undefined) writeFileSync(join(dir, 'demo.env'), text);
-    return spawnSync(process.execPath, [join(here, 'headers.mjs'), ...args], { cwd, encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', AINOFLOW_PROJECT_DIR: '', ...env } });
+    return spawnSync(process.execPath, [join(here, '..', 'lib', 'headers.mjs'), ...args], { cwd, encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', AINOFLOW_PROJECT_DIR: '', ...env } });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 

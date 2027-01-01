@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { isText, segment } from './content.mjs';
+import { isText, segment } from '../lib/content.mjs';
 import { world } from './world.fixture.mjs';
 
 const secret = `${'akv1.'}abcdefghijklmnop`;

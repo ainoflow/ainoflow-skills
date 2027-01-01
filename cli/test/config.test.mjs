@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { areasOf, committedPolicy, connectionFor, effectivePolicy, fromV1, listensHere, normalize, readConfig } from './config.mjs';
-import { Stop } from './keyfile.mjs';
+import { areasOf, committedPolicy, connectionFor, effectivePolicy, fromV1, listensHere, normalize, readConfig } from '../lib/config.mjs';
+import { Stop } from '../lib/keyfile.mjs';
 
 const stops = (fn, pattern) => assert.throws(fn, (error) => error instanceof Stop && pattern.test(error.message));
 

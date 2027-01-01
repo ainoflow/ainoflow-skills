@@ -33,7 +33,7 @@ export async function world({ config = { version: 2, label: 'demo' }, names = '#
   const env = { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: keys, AINOFLOW_PROJECT_DIR: project,
     AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', AINOFLOW_CONNECTION: '', AINOFLOW_SESSION: '', CLAUDE_CODE_SESSION_ID: '', CI: '' };
   const run = (args, extra = {}, input) => new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(here, 'cli.mjs'), ...args], { cwd: project, env: { ...env, ...extra } });
+    const child = spawn(process.execPath, [join(here, '..', 'lib', 'cli.mjs'), ...args], { cwd: project, env: { ...env, ...extra } });
     let stdout = '', stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });

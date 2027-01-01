@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { areaOf } from './api.mjs';
+import { areaOf } from '../lib/api.mjs';
 import { world } from './world.fixture.mjs';
 
 test('a route belongs to the area of its prefix', () => {
