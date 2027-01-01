@@ -57,7 +57,7 @@ Against the live service, with a package installed from a branch: on Linux `@ain
 | Move a key held in a project file into the private file (`store-key`) | yes | the refusal to replace a key file | - |
 | Setup keeps what exists and adds the rest; a second run changes nothing; an older hook is updated | yes | yes | not yet |
 | MCP connection with headers from `headersHelper` | yes | yes | - |
-| `--servers opt-in`: a plain session gets no Ainoflow tools, one started with `--mcp-config .ainoflow/mcp.json` connects | yes | yes, `claude -p` | - |
+| `--servers opt-in`: a plain session gets no Ainoflow tools, one started with `--mcp-config .ainoflow/mcp.json` connects | yes | yes, `claude -p` and a window, no approval asked | - |
 | Switching to opt-in takes setup's servers out of `.mcp.json` and `.codex/config.toml`, and keeps the others | yes | not yet | - |
 | MCP connection with headers from `http_headers_helper` | - | - | no: the service's answer, see below |
 | Two agents talk in a channel; the listener wakes each | yes | yes | not yet |
