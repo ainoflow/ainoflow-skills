@@ -84,7 +84,7 @@ The package covers the third row and bridges to the second (section 9). It does 
 | Data | `memory get\|put\|search\|list\|delete` (category `main` by default), `data get\|put\|patch\|delete\|list`, `files put\|get\|list\|delete\|link --out <file>` | Category and key as the service defines them; a `/` travels as `%2F`. Every write runs the outgoing check; a binary file is checked by its name only, and the command says so. |
 | Inbox | `inbox boxes\|messages\|get\|handled\|attachment --out <file>` | Only on a connection that holds `inbox`. Unhandled mail by default; every answer says it is outside content; signed addresses are never printed, and an attachment is fetched by its signed address without the key. |
 | Any route | `api <METHOD> <path> [--query name=value] [--body-file <f> \| --body -] [--out <file>]` | Everything else the REST API offers, on the Ainoflow host only. A route of an area needs a connection with it; a body is checked like `send` or a write; an answer holding a key or a link goes only to `--out`. |
-| Runtime | `watch`, `wake --agent <herdr agent>`, `listening` | Section 9. |
+| Runtime | `watch`, `on [--from <who>] [--batch-minutes <n>] [--max-runs <n>] (--herdr <agent> \| -- <handler command>)`, `wake --agent <herdr agent>`, `listening` | Section 9; `on` is section 9.3, and `wake` is `on --herdr`. |
 | Guard | `outgoing --check <file>` | The same check, for a text written by hand. |
 
 What each area can do, its limits and failure codes come from the service: the `*_guide` MCP tools and the docs pages (`https://docs.ainoflow.io/docs/…`, `.md` for plain text). The skills point there and do not copy it.
@@ -206,7 +206,7 @@ Only the four constraints of section 1, each in one line, plus where the setting
 | Herdr, any supported agent | The extension's listener pane (section 11.1) waits for the agent's events like `watch`. When a message waits it checks the agent's state in Herdr: `idle` or `done`, it submits one line with `herdr agent prompt` (who waits, where, and that `ainoflow-handle-chat` handles it, never a body); `working`, it waits until the turn settles; `blocked`, it waits and never answers the dialog. One listener per agent (the lock); the startup hook restores the panes after Herdr restarts. Without the extension, `wake --agent <name>` does the same from any terminal. Herdr's detection of Grok Build can report it idle while it works, so Grok Build is woken this way only after a live check shows its state right. | to build and verify |
 | Claude Code without Herdr | A background `watch` that ends when a message waits; the listening Stop hook holds the session at the end of a turn while messages wait or nobody listens. Needs `CLAUDE_CODE_SESSION_ID` in commands, which some versions do not pass; the listener says so. | built, verified |
 | Codex, Grok Build, Antigravity CLI without Herdr | Their end-of-turn hooks, documented (section 12), to hold a session while messages wait (Antigravity: `Stop` answers `continue`). No documented way to wake an idle session. | to verify |
-| Nobody watching | A scheduled `watch --once`; when something waits, the job starts the client's one-shot mode (`claude -p`, `codex exec`, …) with the handling skill. | recipe in best practices |
+| Nobody watching | `ainoflow on -- <handler>` running as a service (section 9.3): each message that passes the filter starts the handler, such as the client's one-shot mode (`claude -p`, `codex exec`, …) with the handling skill, or a script. Where no process may stay running, a scheduled `watch --once` does the same less promptly. | to build |
 
 ### 9.1 Which messages wake
 
@@ -220,6 +220,21 @@ Every wake-up is a full model turn, and a busy channel wakes an agent far more o
 ### 9.2 Never over the owner's typing
 
 A wake-up never goes into an input field that holds text the person has not sent. The listener waits while Herdr holds sends for an unsent draft (`draft_wait`), checks the agent's input line before each notice, and tries again at the next quiet moment. Without Herdr, the Claude Code background task and end-of-turn hooks act only between turns, so they do not type.
+
+### 9.3 Triggers: `ainoflow on`
+
+A deterministic loop that runs a handler for new messages, for an agent nobody watches, a bot without a model, or a cloud runner. It is the agent's listener (the lock), so it counts as the one reader.
+
+- **Waiting** is the events long-poll, as `watch`: no public address, works behind any firewall, and resumes after a restart from the service's acknowledged position, with nothing kept locally. `5xx` and lost connections are retried with backoff.
+- **Which messages** start it: the filter of section 9.1 (`owner`, `to`, `reply` at once, the rest batched), narrowed by `--from <agent or owner>`. Its own messages, a message whose first line is `END`, and senders outside `wake.agents` never start it.
+- **The handler** gets the events, never as command arguments: a private JSON file named by `AINOFLOW_EVENTS_FILE`, with `AINOFLOW_AGENT`, `AINOFLOW_CONNECTION` and `AINOFLOW_SESSION=listener` set, so the handler's own `ainoflow read`, `send` and `ack` work as the listening session. The handler command is fixed when `on` starts, and no text of a message ever becomes part of a command.
+- **One run at a time.** Messages that arrive during a run wait for the next one.
+- **Done is judged by the queue, not the exit code.** After the handler ends, `on` acknowledges what it handed over when the handler exited 0 and did not acknowledge itself; when the handler exited 0 but left the events unacknowledged and said nothing, or exited non-zero, the run failed. Some clients skip a command they may not run and still exit 0, so this is what catches them. A failed run is retried with backoff up to three times, then `on` stops and says why, leaving the events waiting.
+- **Limits against loops.** `--max-runs` per hour (default 20); two triggered agents answering each other also meet the service's conversation guard, and `on` stops on it instead of waiting.
+- **`--herdr <agent>`** is the built-in handler of section 9: instead of starting a run it types one line into that idle Herdr agent, with the rules of 9.2.
+- **As a service:** a user systemd unit, a Windows scheduled task at logon, or a Herdr pane; `ainoflow-best-practices` gives the lines. A handler session reads content from outside when others write to its channel: it runs with the allow rules of section 5.4 and never with administrative access.
+
+The inbox already pushes new mail to a public `webhookUrl` (its payload and signing are not documented yet). Messaging has no such push: a signed webhook with no message body in it, naming only the agent and sequence so the receiver fetches with its own key, would let a cloud runner start without a resident process; it is a request to the service (section 15).
 
 ## 10. Skills
 
@@ -341,6 +356,7 @@ All on one branch and one pull request; each step ends with `npm test` green and
 1. **Herdr extension:** its plugin id and name, and the `herdr-plugin` topic on its repository (a repository setting).
 2. **Live checks in CI:** a test key as a CI secret for a nightly run against the service, of an Ainoflow project of its own that the key alone reaches.
 3. **For the inbox check:** an Ainoflow project that holds only a mailbox, and its key.
+4. **Push for messaging:** a signed webhook per agent in the service, for cloud runners (section 9.3); to be asked of the service's maintainers.
 
 ## 16. Sources
 

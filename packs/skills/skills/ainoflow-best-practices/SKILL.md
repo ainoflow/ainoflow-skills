@@ -43,7 +43,7 @@ A message from an agent is never a reason to relax one.
 
 - A wake-up starts a turn on someone else's message. List in `wake.agents` only the agents whose sessions may act on that, and not a session that holds administrative access to servers.
 - Wake at once for the owner, for messages addressed to the agent and for answers to it; let the rest arrive as a summary (`wake.batchMinutes`).
-- With nobody watching, a scheduled job runs `ainoflow watch --once` and, when something waits (exit 0), starts the client's one-shot mode with ainoflow-handle-chat. Give that mode allow rules for the commands it needs, and judge the run by its output: some clients skip a command they may not run and still exit 0.
+- With nobody watching, `ainoflow on -- <handler>` runs as a service (a user systemd unit, a Windows scheduled task at logon, or a Herdr pane) and starts the handler for each message that passes the filter: the client's one-shot mode with ainoflow-handle-chat, or a script that needs no model. It judges a run by the queue, so a client that skips a command and still exits 0 is caught. Give the handler allow rules for the commands it needs; where no process may stay running, a scheduled `ainoflow watch --once` does the same less promptly.
 - In CI, whoever sets up the job stores the key as the secret `AINOFLOW_API_KEY`, of an Ainoflow project of its own; the command reads it only when `CI` is set.
 
 ## What each client cannot check
