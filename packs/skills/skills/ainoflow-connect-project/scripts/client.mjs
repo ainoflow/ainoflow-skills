@@ -32,8 +32,8 @@ function refusalText(status, body) {
 // One call. ctx: { stored, agent, project }. A 5xx, 429 or lost connection is tried again with growing pauses,
 // up to `attempts`; with retryLimited false a 429 stops at once (a creation limit or a conversation guard can last an
 // hour). Any other answer is returned as it is when `accept` lists its status, else it stops.
-// The result: { status, headers, text, json }.
-export async function call(ctx, method, path, { query, body, raw, contentType, headers = {}, accept = [], attempts = 5, retryLimited = true, timeoutMs = 60_000, wait = pause } = {}) {
+// The result: { status, headers, text, json }, or { status, headers, bytes } with binary.
+export async function call(ctx, method, path, { query, body, raw, contentType, headers = {}, accept = [], attempts = 5, retryLimited = true, binary = false, timeoutMs = 60_000, wait = pause } = {}) {
   const base = apiBase();
   const url = new URL(path, base);
   // Only the service's own address: a path that names another host never takes the key there.
@@ -58,6 +58,7 @@ export async function call(ctx, method, path, { query, body, raw, contentType, h
       if (attempt >= attempts) stop(`Ainoflow did not answer ${method} ${url.pathname}: ${error.message}`);
       await wait(delay); delay = Math.min(delay * 2, 30_000); continue;
     }
+    if (binary && response.ok) return { status: response.status, headers: response.headers, bytes: Buffer.from(await response.arrayBuffer()) };
     const text = await response.text();
     if ((response.status >= 500 || (response.status === 429 && retryLimited)) && attempt < attempts) {
       await wait(response.status === 429 ? retryAfter(response.headers.get('retry-after')) : delay);
