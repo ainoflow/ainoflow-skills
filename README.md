@@ -46,15 +46,23 @@ The skills repeat nothing the server's `*_guide` tools and the [agent quickstart
 
 ## Tested
 
-| What | Linux | Windows | Claude Code | Codex |
-| --- | --- | --- | --- | --- |
-| Script tests (`npm test`) | yes | in CI | - | - |
-| Claim, key file, listener against the live service | yes | not yet | - | - |
-| MCP headers from `headersHelper` | pending | not yet | pending | - |
-| MCP headers from `http_headers_helper` | - | - | - | not yet |
-| Outgoing check as a hook | unit tests | unit tests | not yet live | no such hook verified |
+Against the live service, from an empty project with `@ainoflow/full` installed from a branch:
 
-Codex facts checked on 0.180: `http_headers_helper` takes a command string; `http_headers_helper_env_vars` requires an absolute helper path, so a Codex session names its agent with the `agent` argument instead of `AINOFLOW_AGENT`; project settings load only in a trusted project.
+| What | Linux, Claude Code | Windows, Claude Code | Codex |
+| --- | --- | --- | --- |
+| `npm test` (every script) | yes | in CI | - |
+| Install with one `intelligence package add` | yes | not yet | - |
+| Claim a project link and a channel link, key only in the private file | yes | not yet | - |
+| Setup keeps an existing `.mcp.json` server and adds the rest | yes | not yet | not yet |
+| MCP connection with headers from `headersHelper` | yes | not yet | - |
+| MCP connection with headers from `http_headers_helper` | - | - | not yet |
+| Two agents of one key talk in a channel; the listener wakes each | yes | not yet | not yet |
+| A second listener of the same agent is refused | yes | not yet | - |
+| The outgoing hook stops a private name and lets a clean text pass | yes | not yet | no hook |
+| Memory, Data, Files: write, read, search, delete | yes | not yet | not yet |
+| Inbox | not yet (no mail) | not yet | not yet |
+
+Codex facts checked on 0.180 without a session: `http_headers_helper` takes a command string; `http_headers_helper_env_vars` requires an absolute helper path, so a Codex session names its agent with the `agent` argument instead of `AINOFLOW_AGENT`; project settings load only in a trusted project.
 
 ## Develop
 
