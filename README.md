@@ -69,7 +69,7 @@ Against the live service, with the package installed from a branch, before and a
 | Memory, Data, Files: write, read, search, delete | yes | yes | not yet |
 | Groups: all the key allows by default, `--features` narrowing, a mode per group (data for every session, chat opt-in) | yes | recheck pending | - |
 | The inbox on a key of its own: refused when it reaches the project's projects | yes, the refusal; a mailbox key in tests | not yet | - |
-| The Stop hook holds the listening session while messages wait or nobody listens | in tests | not yet | no hooks |
+| The Stop hook holds the listening session while messages wait or nobody listens, once, and acts in no other session | yes, the second case; the first in tests | not yet | no hooks |
 | Inbox: reading mail | not yet (no mail) | not yet | not yet |
 
 A session started in a subfolder of the project does not connect to MCP: the settings name `.ainoflow/run.mjs` from the project root.
