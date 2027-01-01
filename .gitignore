@@ -1,7 +1,6 @@
-# Secrets and local env — never commit API keys
+# Secrets: a key lives only in ~/.config/ainoflow, never in a repository
 .env
 .env.*
-!.env.example
 *.pem
 *.key
 *.p12
@@ -16,11 +15,17 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
-
-# Dependencies and build artifacts (if you add samples later)
 node_modules/
-dist/
-build/
-.venv/
-__pycache__/
-*.pyc
+
+# Intelligence generated state and tool output
+.intelligence/
+intelligence/rules/*.local.md
+intelligence/agents/*.local.md
+intelligence/skills/*.local/
+CLAUDE.md
+.claude/*
+!.claude/
+!.claude/settings.json
+.agents/skills/
+.codex/agents/
+AGENTS.override.md

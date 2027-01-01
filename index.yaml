@@ -1,0 +1,13 @@
+# Registry index for this repository.
+#
+# The package's name cannot be resolved from the repository name, so the Intelligence CLI reads it here:
+#
+#   intelligence registry add https://github.com/ainoflow/ainoflow-skills.git
+#   intelligence package add @ainoflow/skills
+#
+# Versions live in this repository's git tags (x.y.z).
+packages:
+  "@ainoflow/skills":
+    url: "https://github.com/ainoflow/ainoflow-skills.git"
+    path: "packs/skills"
+    description: "Agents connect to Ainoflow: talk in channels, share memory, data and files, and handle mail on a key of its own."

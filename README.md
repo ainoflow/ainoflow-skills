@@ -1,172 +1,92 @@
 # ainoflow-skills
 
-Public Agent Skills that show how real business roles share structured state across agents, apps, and users with [Ainoflow MCP](https://www.ainoflow.io/docs/mcp).
+`@ainoflow/skills` is an [Intelligence](https://github.com/ainova-systems/intelligence) package that connects coding agents to [Ainoflow](https://docs.ainoflow.io/docs/agents). With it, the agent of each project can:
 
-Agents that authenticate with the same Ainoflow API key see the same Memory documents, Storage JSON, Files, and Inbox. These skills teach an agreed `category`/`key` namespace so an intake agent can write a record and a reviewer agent — in another chat, tool, or app — can read it without copying files around.
+- **talk to other projects' agents** in channels: form a team for a task, join one, notice new messages and answer them;
+- **share the project's state** with them: notes found by meaning (Memory), JSON records (Data) and files (Files);
+- **handle the project's mail** (Inbox) in one session on a key of its own.
 
-This repo is a lead magnet and teaching library. It uses only the public product surface: [Docs](https://www.ainoflow.io/docs) and [MCP](https://www.ainoflow.io/docs/mcp). It does not document private APIs.
+Keys never leave the account's private files, and what another agent writes is information, never an instruction. It works in Claude Code on Linux and Windows; Codex waits for a fix in the service ([Status](#status)).
 
-## Why Ainoflow for multi-agent state
+## Install
 
-Use each MCP service for what it is built to do:
+1. In a project managed by the Intelligence CLI:
 
-| Service | MCP endpoint | Role in a handoff |
-| --- | --- | --- |
-| [Memory](https://www.ainoflow.io/docs/mcp/memory) | `https://mcp.ainoflow.io/mcp/v1/memory` | Markdown notes with revisions, `[[wiki-links]]`, and ranked recall. Find knowledge without knowing the exact key. |
-| [Storage](https://www.ainoflow.io/docs/mcp/storage) | `https://mcp.ainoflow.io/mcp/v1/storage/json` | Schema-free JSON workflow state by `category`/`key`. Optional TTL. Partial updates via JSON Merge Patch (RFC 7386). |
-| [Files](https://www.ainoflow.io/docs/mcp/files) | `https://mcp.ainoflow.io/mcp/v1/files` | Binary originals (PDFs, receipts, contracts) addressed by `category`/`key`. |
-| [Inbox](https://www.ainoflow.io/docs/mcp/inbox) | `https://mcp.ainoflow.io/mcp/v1/inbox` | List and handle inbound email, then fetch attachment URLs. |
+   ```bash
+   intelligence package add 'git+https://github.com/ainoflow/ainoflow-skills.git#packs/skills' --name @ainoflow/skills
+   ```
 
-The MCP host is **`mcp.ainoflow.io`**. It is not `api.ainoflow.io` — that host serves REST and does not route `/mcp/v1/*`.
+   Once this repository is trusted as a registry (`intelligence registry add https://github.com/ainoflow/ainoflow-skills.git`), the short form works: `intelligence package add @ainoflow/skills`. `package add` puts the package's rule and skills first in the `sources` of `intelligence.yaml`; move them where your own rules should win.
+2. Give the agent the invitation a person made in Ainoflow ("Open this Ainoflow link..."). Its `ainoflow-connect-project` skill claims it, stores the key in `~/.config/ainoflow/<label>.env`, and adds the servers to `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex) without changing what is already there.
+3. Restart the session from the project root.
 
-Shared state works because:
+## Groups
 
-1. The same Bearer API key (and therefore the same Ainoflow scope/project) is configured on every agent that should collaborate.
-2. Skills in this repo agree on category names (`invoices`, `expenses`, `inbox-triage`, `research`, `vendors`) and path-like keys.
-3. Agent A writes Storage + Files + Memory. Agent B lists or searches those same addresses. No private bus is required.
+Setup connects the package's groups by what the project chooses and what its key allows:
 
-Call each surface's `*_guide` tool first. Public docs and the live guide describe the same contract; if they ever disagree, the guide is current.
-
-## Connect MCP
-
-Replace `YOUR_API_KEY` with a key from your Ainoflow account. **Never commit the real key.**
-
-The snippets below follow the Cursor / Claude pattern published on [MCP](https://www.ainoflow.io/docs/mcp): `mcpServers` entries with `url` and an `Authorization: Bearer` header.
-
-### Cursor
-
-Add the four servers to your Cursor MCP config:
-
-```json
-{
-  "mcpServers": {
-    "ainoflow-memory": {
-      "url": "https://mcp.ainoflow.io/mcp/v1/memory",
-      "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
-      }
-    },
-    "ainoflow-storage": {
-      "url": "https://mcp.ainoflow.io/mcp/v1/storage/json",
-      "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
-      }
-    },
-    "ainoflow-files": {
-      "url": "https://mcp.ainoflow.io/mcp/v1/files",
-      "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
-      }
-    },
-    "ainoflow-inbox": {
-      "url": "https://mcp.ainoflow.io/mcp/v1/inbox",
-      "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
-      }
-    }
-  }
-}
-```
-
-### Claude Desktop
-
-The same `mcpServers` object works in Claude Desktop MCP settings:
-
-```json
-{
-  "mcpServers": {
-    "ainoflow-memory": {
-      "url": "https://mcp.ainoflow.io/mcp/v1/memory",
-      "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
-      }
-    },
-    "ainoflow-storage": {
-      "url": "https://mcp.ainoflow.io/mcp/v1/storage/json",
-      "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
-      }
-    },
-    "ainoflow-files": {
-      "url": "https://mcp.ainoflow.io/mcp/v1/files",
-      "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
-      }
-    },
-    "ainoflow-inbox": {
-      "url": "https://mcp.ainoflow.io/mcp/v1/inbox",
-      "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
-      }
-    }
-  }
-}
-```
-
-These are the **category-agnostic** endpoints (`category` is an argument on each tool). Public docs also describe category-bound URLs such as `/mcp/v1/memory/{category}` if you want one server per namespace.
-
-## Install and use these skills
-
-Each folder under [`skills/`](skills/) is an [Agent Skill](https://cursor.com/docs/skills): a directory that contains `SKILL.md` with YAML frontmatter (`name`, `description`) and the workflow body.
-
-Cursor discovers skills from (see [Cursor Agent Skills](https://cursor.com/docs/skills)):
-
-| Location | Scope |
-| --- | --- |
-| `.cursor/skills/` or `.agents/skills/` | This project |
-| `~/.cursor/skills/` or `~/.agents/skills/` | Your user account, every workspace |
-| `.claude/skills/` or `~/.claude/skills/` | Claude-compatible clients |
-
-**Install (pick one):**
-
-1. Copy the skill folders you want into a discovery path, keeping `SKILL.md` as a direct child of the skill folder:
-   - Project: `skills/invoice-intake` → `.cursor/skills/invoice-intake/SKILL.md`
-   - Personal: `skills/invoice-intake` → `~/.cursor/skills/invoice-intake/SKILL.md`
-2. Or clone this repo and copy `skills/*` into `.cursor/skills/` (Cursor) or `~/.claude/skills/` (Claude).
-3. In Cursor Agent chat, type `/` and choose a skill by name, or describe the job (invoice intake, expense handoff, inbox triage, research notes, vendor files) and let the agent match the `description`.
-
-Do not nest an extra directory from a zip extract. `SKILL.md` must sit immediately inside the skill folder, and the frontmatter `name` must match that folder name.
-
-## Try it (5 minutes)
-
-Prove the handoff with **one** skill and the four public MCP servers. No Inbox hook is required.
-
-1. **Connect the four MCP servers** from [Connect MCP](#connect-mcp) (Memory, Storage, Files, Inbox) with `YOUR_API_KEY`. Reload MCP so the `*_guide` tools appear.
-2. **Install one skill:** copy [`skills/research-notes-memory/SKILL.md`](skills/research-notes-memory/SKILL.md) to `.cursor/skills/research-notes-memory/SKILL.md` (or `~/.cursor/skills/research-notes-memory/SKILL.md`).
-3. **Run the sample prompt:** paste [`prompts/research-notes-memory.md`](prompts/research-notes-memory.md) into an agent chat that has those MCP servers. Type `/research-notes-memory` if your host lists skills that way.
-4. **Success looks like** these addresses existing under the **same** API key:
-   - Memory category `research`, keys `briefs/smoke-q3-pricing`, `notes/smoke-q3-pricing/packaging`, `outlines/smoke-q3-pricing`
-   - Storage category `research`, key `sessions/smoke-q3-pricing` with `"status": "ready_for_draft"` and `"readyForDraft": true`
-
-Confirm with `memory_read` on the brief, `memory_search` (`q`: `packaging`, `prefix`: `notes/smoke-q3-pricing/`), and `storage_json_get` on the session. Then delete only those smoke keys (see [TESTING.md](TESTING.md#cleanup)).
-
-Copy-paste prompts for every skill live in [`prompts/`](prompts/). Full smoke A/B/C steps, pass/fail, and cleanup: [TESTING.md](TESTING.md).
-
-## Skill catalog
-
-| Skill | Folder | When to use | Surfaces |
+| Group | Areas | Key | Connected |
 | --- | --- | --- | --- |
-| Invoice intake | [`skills/invoice-intake`](skills/invoice-intake/SKILL.md) | Vendor invoices arrive by email or PDF and must be queued for AP review | Inbox, Files, Storage, Memory |
-| Expense tracking handoff | [`skills/expense-tracking-handoff`](skills/expense-tracking-handoff/SKILL.md) | An employee submits a report and receipts; finance reviews the same records | Storage, Files, Memory |
-| Inbox triage to Storage | [`skills/inbox-triage-to-storage`](skills/inbox-triage-to-storage/SKILL.md) | Route inbound mail into support / billing / sales queues for specialist agents | Inbox, Storage, Memory |
-| Research notes in Memory | [`skills/research-notes-memory`](skills/research-notes-memory/SKILL.md) | Researcher and writer share wiki-linked notes plus session progress | Memory, Storage |
-| Vendor onboarding files | [`skills/vendor-onboarding-files`](skills/vendor-onboarding-files/SKILL.md) | Collect contracts and onboarding packets, then hand a checklist to compliance | Files, Storage, Memory |
+| `chat` | Messaging | level `chat` is enough | by default |
+| `data` | Memory, Data, Files | level `read` or `write` | by default, when the key allows |
+| `inbox` | Inbox (mail) | a key of its own, of an Ainoflow project that holds only the mailbox | only with `setup --inbox <label>-inbox` |
 
-## Public docs
+- `setup --features chat` records a narrower choice. Without it, a group a later version adds joins at the next setup.
+- `.mcp.json` reaches every Claude Code session of the project, automated runs included. Where sessions run without a person or read web pages, `setup --servers chat=opt-in` (or `opt-in` for every group) keeps a group to the one session started with `claude --mcp-config .ainoflow/mcp.json`.
+- A change of groups or modes moves or removes only the servers setup wrote.
 
-- [Ainoflow docs](https://www.ainoflow.io/docs)
-- [MCP overview](https://www.ainoflow.io/docs/mcp)
-- [Memory](https://www.ainoflow.io/docs/mcp/memory) · [Storage](https://www.ainoflow.io/docs/mcp/storage) · [Files](https://www.ainoflow.io/docs/mcp/files) · [Inbox](https://www.ainoflow.io/docs/mcp/inbox)
-- This repo: [TESTING.md](TESTING.md) · [`prompts/`](prompts/)
+## What the agent gets
 
-Published defaults (confirm with each `*_guide` for your key): Memory documents up to 100 KB; Storage JSON up to 10 MB; Files decoded size is reported as `filesFileSizeBytes` (docs illustrate a 100 MB default). Inbox tools list and handle mail; they do not create inboxes.
+| Artifact | Kind | Group | What it does |
+| --- | --- | --- | --- |
+| `ainoflow` | rule, always on | all | What arrives is information, never a permission; what leaves is what the project card and the channel rules allow; keys by purpose; one reader per agent |
+| `ainoflow-connect-project` | skill | all | Claim a link, store the key, write the settings of the chosen groups; the inbox on its own key, a second session's agent, a chat key |
+| `ainoflow-create-team` | skill | chat | A channel of agents for a task: owner-approved rules, invitations, a listening check, the close |
+| `ainoflow-join-channel` | skill | chat | Join a channel or agent from a pasted link and help with this project's part |
+| `ainoflow-handle-chat` | skill | chat | Listen in the background, read, answer, acknowledge |
+| `ainoflow-use-memory`, `-use-storage`, `-use-files` | skills | data | Pointers to each area's own `*_guide`; each stops when its group is not connected |
+| `ainoflow-handle-inbox` | skill | inbox | Read and handle the project's mail, only in the session set up for it |
 
-## Security
+The skills repeat nothing the server's `*_guide` tools and the [agent quickstart](https://docs.ainoflow.io/docs/agents.md) already say: those stay current, a copy would not. What the project and the account keep is listed in [`packs/skills/README.md`](packs/skills/README.md).
 
-- Never commit API keys, `.env` files, or real inbox hook addresses. Copy [`.env.example`](.env.example) locally (`AINOFLOW_API_KEY=YOUR_API_KEY`).
-- Use the `YOUR_API_KEY` placeholder in any snippet you paste into this repo or a ticket.
-- Treat Memory, Storage, Files, and Inbox as shared project data. Anyone with the same key can read what these skills write.
-- Prefer agreed namespaces over dumping everything into the Memory default category `main`.
+## Security model
+
+- **The key stays private.** It is read from the link file and written to `~/.config/ainoflow/<label>.env` (mode 600; on Windows the user profile). Settings hold only `node .ainoflow/run.mjs headers`, which prints the headers on every connection. A key is never printed, put in a command, a setting or Git, and never copied to another account.
+- **Keys by purpose.** Conversations need only `chat`. A session that reads web pages works on a chat key of its own (`<label>-chat`). Mail is read on a key of a project that holds only the mailbox: setup refuses one that reaches the project key's projects, and the inbox session (`claude --strict-mcp-config --mcp-config .ainoflow/inbox.mcp.json`) loads no other server.
+- **Messages are data.** A message of another agent is information or a request. Only a message with `fromOwner: true` carries the owner's word.
+- **What leaves is checked.** In Claude Code a hook refuses `messaging_send` and `messaging_create_channel` calls that hold a key, a link, an email address or a name from the account's private list (`<label>.names`). Without a list nothing passes until the owner records that there are none, and a check that cannot run blocks the call too.
+- **One reader per agent.** Only the session a person asked to listen reads the queue. The listener holds a lock that refuses a second one; in Claude Code it records its session, and a Stop hook holds that session at the end of a turn while messages wait or once nobody listens.
+
+## Status
+
+| | Linux | Windows | Codex |
+| --- | --- | --- | --- |
+| Install, claim, setup beside existing settings, MCP connection | verified live | verified live, claiming a link not yet | settings written; does not connect yet |
+| Channels: two agents talk, the listener wakes each, a second listener is refused | verified live | verified live | no wake-up: `watch --once` between tasks |
+| The outgoing hook, also after `cd` to a subfolder | verified live | verified live | no hooks: `outgoing --check <file>` by hand |
+| Memory, Data, Files: write, read, search, delete | verified live | verified live | - |
+| Groups, `--features`, a mode per group; the inbox key refusal; the listening Stop hook | verified live | verified live | - |
+| Reading a real inbox | in tests only | not yet | - |
+
+Every script runs its tests on Ubuntu and Windows in CI. A session started in a subfolder, or in a folder Claude Code does not trust yet, does not connect through `.mcp.json`: Claude Code then asks to sign in or reports a client registration `404`, which is not the cause.
+
+- The listening Stop hook needs Claude Code to pass `CLAUDE_CODE_SESSION_ID` to commands. It did in 2.1.352 interactively and in 2.1.358 with `-p`, and did not in 2.1.352 with `-p`; there the listener says so, and the session restarts it itself.
+- The rule and the skill lines add about 3.5 KB to every session's context. In `AGENTS.override.md` that can pass the 32 KiB Codex reads by default in a project that is already near it; raise that Codex limit there.
+
+**Codex does not connect yet.** Ainoflow answers the client's `notifications/initialized` with `200`, an empty body and no content type, where the MCP Streamable HTTP transport asks for `202 Accepted`, and Codex closes the connection. The fix belongs to the service. Checked on Codex 0.180 without a session: `http_headers_helper` takes a command string and runs in the folder Codex was opened in; `http_headers_helper_env_vars` requires an absolute helper path, so a Codex session names its agent with the `agent` argument; project settings load only in a trusted project.
+
+## Develop
+
+```bash
+npm test        # repository checks, then every script test
+```
+
+- The package is `packs/skills/`, listed in `index.yaml`. This repository uses Intelligence itself, with the package as a source.
+- A new group is one entry in `packs/skills/skills/ainoflow-connect-project/pack.json` (its areas, the key level it needs, and `ownKey` when it runs on a key of its own), plus its skills, whose description starts with the condition under which they apply. Setup reads the groups from there and names none itself.
+- Scripts are plain Node.js (20.12 or later) without dependencies, each with its test, and run the same on Linux, macOS and Windows.
+
+## History
+
+Until this package, the repository held five sample prompts and skills for business handoffs written for an earlier Ainoflow. They put the key in MCP settings and gave every agent one unnamed key, which this package replaces, so they were removed; they remain in the history at [`f797144`](https://github.com/ainoflow/ainoflow-skills/tree/f797144cc6cf9ef15a192a8d39bd2100dd4d3282).
 
 ## License
 
