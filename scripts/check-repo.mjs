@@ -65,8 +65,9 @@ for (const script of all.filter((path) => path.endsWith('.mjs') && !path.endsWit
 }
 
 // Every skill a text or script names (ainoflow-<verb>-<noun>) is a skill of a pack, so a rename leaves no dead reference.
+// Decision records and specifications under docs/ may name skills they only propose.
 const skillNames = new Set(all.filter((path) => /^packs\/[^/]+\/skills\/[^/]+\/SKILL\.md$/.test(path)).map((path) => path.split('/')[3]));
-for (const path of all.filter((p) => /\.(md|mjs)$/.test(p))) {
+for (const path of all.filter((p) => /\.(md|mjs)$/.test(p) && !p.startsWith('docs/'))) {
   for (const [name] of read(path).matchAll(/\bainoflow-[a-z]+-[a-z]+(?:-[a-z]+)*\b/g)) {
     if (!skillNames.has(name)) problems.push(`${path} names the skill ${name}, which no pack holds`);
   }
