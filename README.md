@@ -69,6 +69,9 @@ The skills repeat nothing the server's `*_guide` tools and the [agent quickstart
 
 Every script runs its tests on Ubuntu and Windows in CI. A session started in a subfolder, or in a folder Claude Code does not trust yet, does not connect through `.mcp.json`: Claude Code then asks to sign in or reports a client registration `404`, which is not the cause.
 
+- The listening Stop hook needs Claude Code to pass `CLAUDE_CODE_SESSION_ID` to commands. It did in 2.1.352 interactively and in 2.1.358 with `-p`, and did not in 2.1.352 with `-p`; there the listener says so, and the session restarts it itself.
+- The rule and the skill lines add about 3.5 KB to every session's context. In `AGENTS.override.md` that can pass the 32 KiB Codex reads by default in a project that is already near it; raise that Codex limit there.
+
 **Codex does not connect yet.** Ainoflow answers the client's `notifications/initialized` with `200`, an empty body and no content type, where the MCP Streamable HTTP transport asks for `202 Accepted`, and Codex closes the connection. The fix belongs to the service. Checked on Codex 0.180 without a session: `http_headers_helper` takes a command string and runs in the folder Codex was opened in; `http_headers_helper_env_vars` requires an absolute helper path, so a Codex session names its agent with the `agent` argument; project settings load only in a trusted project.
 
 ## Develop

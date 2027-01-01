@@ -56,6 +56,7 @@ if (!values.once) {
   }
   const session = process.env.CLAUDE_CODE_SESSION_ID;
   if (session) writePrivate(listenerPath(label, me.id), `${JSON.stringify({ session, agentId: me.id, agent: shown })}\n`);
+  else if (process.env.CLAUDECODE) console.error('note: this Claude Code passes no session id to commands, so no Stop hook keeps this session listening: start the listener again yourself after each wake.');
   setInterval(() => {
     try { if (readFileSync(lock, 'utf8') === String(process.pid)) { const now = new Date(); utimesSync(lock, now, now); } } catch { /* taken over */ }
   }, BEAT_MS).unref();

@@ -34,7 +34,7 @@ function keys() {
   return { dir, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 function start(args, env) {
-  const child = spawn(process.execPath, [join(here, 'watch.mjs'), 'demo', ...args], { env: { ...process.env, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', CLAUDE_CODE_SESSION_ID: '', ...env } });
+  const child = spawn(process.execPath, [join(here, 'watch.mjs'), 'demo', ...args], { env: { ...process.env, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', CLAUDE_CODE_SESSION_ID: '', CLAUDECODE: '', ...env } });
   let stdout = '', stderr = '';
   child.stdout.on('data', (d) => { stdout += d; });
   child.stderr.on('data', (d) => { stderr += d; });
@@ -134,8 +134,12 @@ test('started in a Claude Code session it records that session as the listener; 
     assert.equal(existsSync(file), false);
     assert.equal((await start([], env).ended).status, 0);
     assert.equal(existsSync(file), false, 'outside Claude Code nothing is recorded');
+    const unnamed = await start([], { ...env, CLAUDECODE: '1' }).ended;
+    assert.match(unnamed.stderr, /passes no session id to commands, so no Stop hook keeps this session listening/);
+    assert.equal(existsSync(file), false);
     assert.equal((await start([], { ...env, CLAUDE_CODE_SESSION_ID: 'session-a' }).ended).status, 0);
     assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { session: 'session-a', agentId: 'agent-1', agent: 'demo/root' });
+    assert.doesNotMatch((await start([], { ...env, CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'session-a' }).ended).stderr, /no session id/);
     const released = await start(['--release'], env).ended;
     assert.equal(released.status, 0, released.stderr);
     assert.match(released.stdout, /No session is kept listening as demo\/root/);

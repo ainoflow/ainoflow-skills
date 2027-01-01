@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Checks what a test cannot: the packs follow the Intelligence naming and frontmatter, index.yaml points at them,
-// every script has a test, and no credential or machine path is in a file of this public repository.
+// every skill a text names exists, every script has a test, and no credential or machine path is in a file of this
+// public repository.
 //   node scripts/check-repo.mjs [--root <repository>]
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -61,6 +62,14 @@ for (const pack of readdirSync(join(root, 'packs')).filter((p) => statSync(join(
 for (const script of all.filter((path) => path.endsWith('.mjs') && !path.endsWith('.test.mjs') && path !== 'scripts/test.mjs')) {
   if (!existsSync(join(root, script.replace(/\.mjs$/, '.test.mjs')))) problems.push(`${script} has no test`);
   if (/<(content-dir|module|manifest|sync-cmd|package-dir)>/.test(read(script))) problems.push(`${script} holds an Intelligence layout token`);
+}
+
+// Every skill a text or script names (ainoflow-<verb>-<noun>) is a skill of a pack, so a rename leaves no dead reference.
+const skillNames = new Set(all.filter((path) => /^packs\/[^/]+\/skills\/[^/]+\/SKILL\.md$/.test(path)).map((path) => path.split('/')[3]));
+for (const path of all.filter((p) => /\.(md|mjs)$/.test(p))) {
+  for (const [name] of read(path).matchAll(/\bainoflow-[a-z]+-[a-z]+(?:-[a-z]+)*\b/g)) {
+    if (!skillNames.has(name)) problems.push(`${path} names the skill ${name}, which no pack holds`);
+  }
 }
 
 // No credential, link or machine path in any file.

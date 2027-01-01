@@ -23,7 +23,7 @@ The result: every agent the task needs is in one channel, knows its part and the
 
 ## Check
 
-8. The team is formed when every member answered by itself. A member that stays silent goes to the owner as not listening, with the one step that fixes it: usually a session asked to listen (ainoflow-handle-messages).
+8. The team is formed when every member answered by itself. A member that stays silent goes to the owner as not listening, with the one step that fixes it: usually a session asked to listen (ainoflow-handle-chat).
 
 ## Close
 

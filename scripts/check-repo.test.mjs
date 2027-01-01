@@ -32,6 +32,7 @@ test('names, frontmatter, the index, missing tests, layout tokens and secrets ar
     ['packs/other/skills/ainoflow-use-memory/SKILL.md', '---\nname: ainoflow-use-memory\ndescription: "x"\n---\n', /index.yaml does not name packs\/other/],
     ['packs/skills/skills/ainoflow-connect-project/scripts/b.mjs', 'export {};\n', /b.mjs has no test/],
     ['packs/skills/skills/ainoflow-connect-project/scripts/c.mjs', `// ${'<'}package-dir>\n`, /layout token/],
+    ['README.md', `Listen with ${'ainoflow-handle'}-messages.\n`, /names the skill ainoflow-handle-\w+, which no pack holds/],
     ['notes.md', `key ${'akv1.'}abcdefghijklmnop`, /holds an Ainoflow key/],
     ['notes.md', `see ${'/home/'}someone/work`, /holds a home path/],
   ];

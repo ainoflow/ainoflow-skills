@@ -31,9 +31,9 @@ sources:
     - ".intelligence/packages/@ainova-systems/core/skills"
     - ".intelligence/packages/@ainova-systems/sync/skills"
     - "intelligence/skills"
+    - "packs/skills/skills"
 
 # Generated output, one entry per tool. Add or drop tools freely.
-    - "packs/skills/skills"
 targets:
   agents: { enabled: true, output: "AGENTS.md" }
   claude: { enabled: true, output: ".claude" }
