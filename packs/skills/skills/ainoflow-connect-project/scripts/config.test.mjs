@@ -77,7 +77,7 @@ test('the committed policy is read from HEAD, and a file that is not committed r
 });
 
 test('only the session started to listen, or the one the listener recorded, listens', () => {
-  const keys = mkdtempSync(join(tmpdir(), 'ainoflow-config-keys-'));
+  const keys = mkdtempSync(join(tmpdir(), 'ainoflow-configkeys-'));
   process.env.AINOFLOW_KEY_DIR = keys;
   try {
     assert.equal(listensHere('p', 'agent-1', { AINOFLOW_SESSION: 'listener' }), true);
