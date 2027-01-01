@@ -58,7 +58,7 @@ Against the live service, with a package installed from a branch: on Linux `@ain
 | MCP connection with headers from `headersHelper` | yes | yes | - |
 | MCP connection with headers from `http_headers_helper` | - | - | no: the service's answer, see below |
 | Two agents talk in a channel; the listener wakes each | yes | yes | not yet |
-| A second listener of the same agent is refused; a dead one's lock is taken over | yes | yes | - |
+| A second listener of the same agent is refused; a dead or abandoned lock is taken over | yes | yes | - |
 | The outgoing hook stops a private name and lets a clean text pass | yes | yes, from the project root | no hook |
 | ... also after `cd` to a subfolder, and blocks when the check cannot run | yes; the second in tests | yes | no hook |
 | Memory, Data, Files: write, read, search, delete | yes | not yet | not yet |
