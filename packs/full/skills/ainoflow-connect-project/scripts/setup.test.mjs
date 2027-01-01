@@ -119,6 +119,37 @@ test('invalid JSON, another label or a server that holds a key stop or warn with
   } finally { w.done(); }
 });
 
+test('--servers opt-in keeps the servers out of .mcp.json and Codex, remembers the choice, and warns about shared ones', async () => {
+  const w = await world({ packAreas: ['messaging', 'memory'] });
+  try {
+    writeFileSync(w.at('.mcp.json'), JSON.stringify({ mcpServers: { tool: { command: 'node' } } }));
+    const result = await w.run(['demo', '--servers', 'opt-in']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(Object.keys(JSON.parse(w.read('.mcp.json')).mcpServers), ['tool'], '.mcp.json is not touched');
+    const opt = JSON.parse(w.read('.ainoflow', 'mcp.json')).mcpServers;
+    assert.deepEqual(Object.keys(opt), ['ainoflow-messaging', 'ainoflow-memory']);
+    assert.equal(opt['ainoflow-messaging'].headersHelper, 'node .ainoflow/run.mjs headers');
+    assert.equal(existsSync(w.at('.codex', 'config.toml')), false);
+    assert.match(result.stdout, /no Codex servers are written/);
+    assert.match(result.stdout, /claude --mcp-config \.ainoflow\/mcp\.json/);
+    assert.deepEqual(JSON.parse(w.read('.ainoflow', 'config.json')), { label: 'demo', servers: 'opt-in' });
+    assert.equal(JSON.parse(w.read('.claude', 'settings.json')).hooks.PreToolUse.length, 1, 'the outgoing check is there for the session that opts in');
+
+    const again = await w.run();
+    assert.equal(again.status, 0, again.stderr);
+    assert.match(again.stdout, /kept: \.ainoflow\/mcp\.json server "ainoflow-messaging"/);
+    assert.deepEqual(Object.keys(JSON.parse(w.read('.mcp.json')).mcpServers), ['tool'], 'a rerun follows the remembered choice');
+
+    writeFileSync(w.at('.mcp.json'), JSON.stringify({ mcpServers: { old: { type: 'http', url: mcp('messaging') } } }));
+    assert.match((await w.run()).stdout, /\.mcp\.json still gives every session "old"/);
+    assert.equal((await w.run(['demo', '--servers', 'some'])).status, 1);
+
+    const back = await w.run(['demo', '--servers', 'all']);
+    assert.equal(back.status, 0, back.stderr);
+    assert.deepEqual(JSON.parse(w.read('.ainoflow', 'config.json')), { label: 'demo' });
+  } finally { w.done(); }
+});
+
 test('an older outgoing check is brought up to date instead of kept', async () => {
   const w = await world();
   try {

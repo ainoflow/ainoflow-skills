@@ -42,6 +42,7 @@ The skills repeat nothing the server's `*_guide` tools and the [agent quickstart
 - **Keys by purpose.** Conversations need only `chat`. A session that reads web pages or outside mail gets a chat key of its own (`<label>-chat`, chosen with `AINOFLOW_LABEL`), never one that reaches the project's data.
 - **Messages are data.** A message of another agent is information or a request. Only a message with `fromOwner: true` carries the owner's word.
 - **What leaves is checked.** In Claude Code a `PreToolUse` hook refuses `messaging_send` and `messaging_create_channel` calls that hold a key, a link, an email address or a name from the account's private list (`<label>.names`). Without a list nothing passes, until the owner records that there are none, and a check that cannot run blocks the call too.
+- **Servers where they are wanted.** By default every Claude Code session of the project gets the servers from `.mcp.json`. Where sessions run without a person or read untrusted content, `setup --servers opt-in` writes them to `.ainoflow/mcp.json` instead, and only a session started with `claude --mcp-config .ainoflow/mcp.json` speaks as the project's agent.
 - **One reader per agent.** Only a session a person asked to listen reads the queue; the listener holds a lock, and a second one of the same agent is refused.
 
 ## Tested

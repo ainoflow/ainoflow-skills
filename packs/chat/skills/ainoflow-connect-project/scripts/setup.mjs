@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Connects this project to Ainoflow after its key is stored: adds what is missing and changes nothing that exists.
-//   node setup.mjs [label] [--dir <project root>] [--no-claude] [--no-codex]
+//   node setup.mjs [label] [--servers all|opt-in] [--dir <project root>] [--no-claude] [--no-codex]
 // Writes, each only when missing:
-//   .ainoflow/config.json   the project's label, which names its key file
+//   .ainoflow/config.json   the project's label, which names its key file, and which sessions get the servers
 //   .ainoflow/run.mjs       one fixed command for the installed scripts, whichever tool renders the skills
 //   .ainoflow/card.md       the agent card, from the template
-//   .mcp.json               Claude Code: one server per area, headers from run.mjs
+//   .mcp.json               Claude Code: one server per area, headers from run.mjs; every session of the project loads it
+//   .ainoflow/mcp.json      the same servers instead, with --servers opt-in: only a session started with
+//                           `claude --mcp-config .ainoflow/mcp.json` loads them, so automated runs never do
 //   .claude/settings.json   Claude Code: the check of outgoing messages before messaging_send and messaging_create_channel;
 //                           an older form of that check setup wrote is brought up to date
 //   .codex/config.toml      Codex: the same servers
@@ -20,7 +22,7 @@ import { LABEL, fail, keyFilePath, namesFilePath, readKeyFile, whoami } from './
 const here = dirname(fileURLToPath(import.meta.url));
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { dir: { type: 'string' }, 'no-claude': { type: 'boolean' }, 'no-codex': { type: 'boolean' } },
+  options: { servers: { type: 'string' }, dir: { type: 'string' }, 'no-claude': { type: 'boolean' }, 'no-codex': { type: 'boolean' } },
 });
 const root = resolve(values.dir ?? process.env.AINOFLOW_PROJECT_DIR ?? process.cwd());
 const at = (...parts) => join(root, ...parts);
@@ -48,7 +50,17 @@ const config = readJson(configPath);
 const label = positionals[0] ?? config.label;
 if (!LABEL.test(label ?? '')) fail('Give the project label: lowercase letters, digits, ".", "_" or "-", such as the repository name.');
 if (config.label && config.label !== label) fail(`.ainoflow/config.json names the label "${config.label}". Change it there by hand if that is intended.`);
-if (!config.label) writeText(configPath, `${JSON.stringify({ ...config, label }, null, 2)}\n`, 'added');
+// Which sessions get the servers: every session (all), or only those started with the opt-in file. Kept in the config.
+if (values.servers && !['all', 'opt-in'].includes(values.servers)) fail('--servers is "all" (every session of the project) or "opt-in" (only a session started with the opt-in file).');
+const servers = values.servers ?? config.servers ?? 'all';
+if (!config.label || (config.servers ?? 'all') !== servers) {
+  const next = { ...config, label };
+  if (servers === 'all') delete next.servers; else next.servers = servers;
+  writeText(configPath, `${JSON.stringify(next, null, 2)}\n`, config.label ? 'updated' : 'added');
+}
+const optIn = servers === 'opt-in';
+const mcpFile = optIn ? join('.ainoflow', 'mcp.json') : '.mcp.json';
+const mcpShown = mcpFile.replaceAll('\\', '/');
 
 const runPath = at('.ainoflow', 'run.mjs');
 const run = readFileSync(join(here, 'project-run.mjs'), 'utf8');
@@ -74,10 +86,10 @@ if (level === 'chat' && wanted.some((area) => area !== 'messaging')) {
 const areas = wanted.map((area) => me.areas?.find((entry) => entry.area === area)).filter(Boolean);
 if (!areas.length) fail('whoami named none of the areas of this pack.');
 
-// Claude Code: .mcp.json and the outgoing check.
+// Claude Code: the servers, in .mcp.json or the opt-in file, and the outgoing check.
 let messagingName = 'ainoflow-messaging';
 if (!values['no-claude']) {
-  const path = at('.mcp.json');
+  const path = at(mcpFile);
   const mcp = readJson(path);
   mcp.mcpServers ??= {};
   let changed = false;
@@ -86,17 +98,21 @@ if (!values['no-claude']) {
     const same = Object.entries(mcp.mcpServers).find(([, server]) => server?.url === url);
     if (same) {
       if (area === 'messaging') messagingName = same[0];
-      if (same[1].headers?.Authorization || same[1].headers?.authorization) report.push(`warning: .mcp.json server "${same[0]}" holds a key itself; replace its headers with "headersHelper": "${HELPER}"`);
-      else report.push(`kept: .mcp.json server "${same[0]}" for ${area}`);
+      if (same[1].headers?.Authorization || same[1].headers?.authorization) report.push(`warning: ${mcpShown} server "${same[0]}" holds a key itself; replace its headers with "headersHelper": "${HELPER}"`);
+      else report.push(`kept: ${mcpShown} server "${same[0]}" for ${area}`);
     } else if (mcp.mcpServers[name]) {
-      report.push(`skipped: .mcp.json has "${name}" with another address; ${area} is not connected`);
+      report.push(`skipped: ${mcpShown} has "${name}" with another address; ${area} is not connected`);
     } else {
       mcp.mcpServers[name] = { type: 'http', url, headersHelper: HELPER };
       changed = true;
-      report.push(`added: .mcp.json server "${name}"`);
+      report.push(`added: ${mcpShown} server "${name}"`);
     }
   }
-  if (changed) writeFileSync(path, `${JSON.stringify(mcp, null, 2)}\n`);
+  if (changed) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, `${JSON.stringify(mcp, null, 2)}\n`); }
+  if (optIn) {
+    const shared = Object.entries(readJson(at('.mcp.json')).mcpServers ?? {}).filter(([, server]) => areas.some((area) => area.mcp === server?.url));
+    if (shared.length) report.push(`warning: .mcp.json still gives every session ${shared.map(([name]) => `"${name}"`).join(', ')}; remove them there to keep the servers opt-in`);
+  }
 
   const settingsPath = at('.claude', 'settings.json');
   const settings = readJson(settingsPath);
@@ -112,8 +128,9 @@ if (!values['no-claude']) {
   } else report.push('kept: .claude/settings.json outgoing check');
 }
 
-// Codex: .codex/config.toml, appended to and never rewritten.
-if (!values['no-codex']) {
+// Codex: .codex/config.toml, appended to and never rewritten. It is loaded by every Codex session, so opt-in writes none.
+if (optIn && !values['no-codex']) report.push('note: with --servers opt-in no Codex servers are written, since every Codex session of the project would load them');
+if (!values['no-codex'] && !optIn) {
   const path = at('.codex', 'config.toml');
   let text = existsSync(path) ? readFileSync(path, 'utf8') : '';
   const before = text;
@@ -132,5 +149,7 @@ if (!values['no-codex']) {
 }
 
 if (!existsSync(namesFilePath(label))) report.push(`to do: the private-name list ${namesFilePath(label)}, or outgoing.mjs --names-none; until then no message passes the check`);
-report.push('next: restart the session so the servers load. Claude Code asks once to approve the project servers; Codex reads .codex/config.toml only in a trusted project.');
+report.push(optIn
+  ? 'next: start the session that talks through Ainoflow with `claude --mcp-config .ainoflow/mcp.json`, from the project root; other sessions do not load these servers.'
+  : 'next: restart the session from the project root so the servers load. Claude Code asks once to approve the project servers; Codex reads .codex/config.toml only in a trusted project.');
 console.log(report.join('\n'));

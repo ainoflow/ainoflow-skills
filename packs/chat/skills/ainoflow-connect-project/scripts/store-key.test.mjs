@@ -17,7 +17,7 @@ async function world() {
     seen.push(req.headers);
     const known = req.headers.authorization === `Bearer ${key}` && ['demo/root', 'agent-1'].includes(req.headers['x-agent']);
     res.writeHead(req.headers.authorization === `Bearer ${key}` ? 200 : 401, { 'Content-Type': 'application/json' })
-      .end(JSON.stringify({ agent: known ? { id: 'agent-1', name: 'demo/root' } : null, projects: [{ id: 'p', name: 'Demo', level: 'chat', isHome: true }] }));
+      .end(JSON.stringify({ kid: 'kid-1', agent: known ? { id: 'agent-1', name: 'demo/root' } : null, projects: [{ id: 'p', name: 'Demo', level: 'chat', isHome: true }] }));
   });
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
   const run = (args) => new Promise((resolve) => {
@@ -44,7 +44,29 @@ test('a key from a project file moves into the private file with its confirmed a
     assert.match(stored, /^AINOFLOW_AGENT_NAME=demo\/root$/m);
     assert.doesNotMatch(result.stdout + result.stderr, /example-secret/);
     assert.match(JSON.parse(result.stdout).next, /Delete the AINOFLOW_CHAT_API_KEY line/);
+    assert.equal(JSON.parse(result.stdout).kid, 'kid-1');
     assert.equal(readFileSync(from, 'utf8').includes(key), true, 'the source file is left to the person');
+  } finally { w.done(); }
+});
+
+test('--field reads the key from a JSON file', async () => {
+  const w = await world();
+  try {
+    const from = w.source(JSON.stringify({ ainoflow: { apiKey: key, agent: 'demo/root' } }));
+    const notString = await w.run(['--from', from, '--field', 'ainoflow', '--agent', 'demo/root']);
+    assert.equal(notString.status, 1);
+    assert.match(notString.stderr, /holds no ainoflow\./);
+    const notJson = await w.run(['--from', w.source('AINOFLOW_API_KEY=x\n'), '--field', 'apiKey', '--agent', 'demo/root']);
+    assert.match(notJson.stderr, /is not JSON/);
+    const both = await w.run(['--from', from, '--field', 'a', '--var', 'B', '--agent', 'demo/root']);
+    assert.match(both.stderr, /not both/);
+    assert.equal(existsSync(w.keyFile), false);
+    const jsonFrom = w.source(JSON.stringify({ ainoflow: { apiKey: key } }));
+    const result = await w.run(['--from', jsonFrom, '--field', 'ainoflow.apiKey', '--agent', 'demo/root']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(w.keyFile, 'utf8'), /^AINOFLOW_API_KEY=akv1\.example-secret-key$/m);
+    assert.match(JSON.parse(result.stdout).next, /Delete the field ainoflow\.apiKey/);
+    for (const out of [notString, notJson, both, result]) assert.doesNotMatch(out.stdout + out.stderr, /example-secret/);
   } finally { w.done(); }
 });
 

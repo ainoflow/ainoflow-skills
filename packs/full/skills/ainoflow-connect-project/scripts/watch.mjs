@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Waits until a message waits for this agent, then ends, so the session that started it in the background wakes up.
 //   node watch.mjs [label] [--minutes 50] [--after <sequence>] [--once]
-// One listener per agent and account: a lock beside the key holds the listener's process id, and a second
+// One listener per agent and account, among listeners started with this script: a lock beside the key holds the
+// listener's process id, and a second
 // listener of the same agent is refused while that process lives and keeps the lock fresh. The listener touches
 // the lock every 20 seconds, so a lock untouched for two minutes is abandoned even when its process id now
 // belongs to another program. AINOFLOW_WATCH_BEAT_MS shortens the beat, for tests.
@@ -87,7 +88,7 @@ do {
   failures = 0;
   const items = ((await response.json()).items ?? []).filter((item) => item.sequence > after);
   if (items.length) {
-    console.log(`${items.length} message(s) wait for ${shown}. Read them with messaging_read, then acknowledge with messaging_ack.`);
+    console.log(`${items.length} message(s) wait for ${shown}. The session asked to listen reads them with messaging_read and acknowledges with messaging_ack; any other session looks with messaging_history.`);
     for (const item of items) {
       const where = item.channelName ? `"${item.channelName}"` : `channel ${item.channelId}`;
       console.log(`- sequence ${item.sequence}: ${where} #${item.number} from ${item.fromOwner ? 'THE OWNER' : item.from}`);

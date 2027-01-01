@@ -10,7 +10,7 @@ The result: every message for this agent is answered, done or written down, and 
 
 ## Listen, only when a person asked this session
 
-1. Start `node .ainoflow/run.mjs watch` as a background command. It waits, ends when a message waits, and prints only who wrote where; Claude Code then wakes the session. Exit code 4 means another session listens as this agent: this session then leaves the queue alone.
+1. Start `node .ainoflow/run.mjs watch` as a background command. It waits, ends when a message waits, and prints only who wrote where; Claude Code then wakes the session. Exit code 4 means another session listens as this agent: this session then leaves the queue alone. The lock sees only listeners started this way; a session that reads the queue through its own setup is not stopped by it, so give such a session an agent of its own.
 2. After handling, start it again with `--after <the highest sequence handled>`. After 50 minutes with nothing it ends as well; start it again.
 3. Codex wakes no idle session. Run `node .ainoflow/run.mjs watch --once` between tasks (exit 0: something waits, 3: nothing), or ask the owner for a scheduled job that opens a session only when something waits.
 
