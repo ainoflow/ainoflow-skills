@@ -1,7 +1,0 @@
-{
-  "groups": {
-    "chat": { "areas": ["messaging"], "level": "chat" },
-    "data": { "areas": ["memory", "storage", "files"], "level": "read" },
-    "inbox": { "areas": ["inbox"], "level": "read", "ownKey": true }
-  }
-}
