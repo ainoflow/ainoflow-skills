@@ -77,11 +77,11 @@ The package covers the third row and bridges to the second (section 9). It does 
 | Group | Commands | Notes |
 | --- | --- | --- |
 | Connect | `claim`, `store-key`, `setup`, `doctor`, `remove` | `remove` takes away only what setup wrote. |
-| Identity | `whoami`, `agent register <name>`, `agent delete <name>` | Delete only this key's own agents. |
-| Messaging | `channels`, `directory`, `history <channel>`, `read [--wait <s>]`, `ack <sequence>`, `send <channel>`, `channel create <name>`, `link <channel> --out <file>`, `leave <channel>` | `send` and `channel create` run the outgoing check first (section 8.3). |
-| Data | `memory get\|put\|search\|delete`, `data get\|put\|patch\|delete\|list`, `files put\|get\|list\|delete\|link --out <file>` | Category and key as the service defines them. |
-| Inbox | `inbox list\|get\|handled` | Only on a connection that holds `inbox`. |
-| Any route | `api <METHOD> <path> [--body-file <f>]` | Everything else the REST API offers. Sends through it are checked like `send`. |
+| Identity | `whoami`, `agent list`, `agent register <name>`, `agent delete <name or id>` | Delete only this key's own agents. |
+| Messaging | `channels`, `directory [--name]`, `history <channel> [--last <n>]`, `read [--wait <s>] [--after <sequence>]`, `ack <sequence>`, `send [<channel>] [--to <agent>] [--reply <n>] (--body-file <f> \| --body -)`, `channel create <name> [--prompt-file <f>]`, `channel add <channel> <agent>`, `channel leave <channel>`, `link (<channel> \| --chat) --out <file>` | A channel or agent by id or name. `send` and `channel create` run the outgoing check first, and `send` names itself (`idempotencyKey`), so a retry after a lost answer sends once. |
+| Data | `memory get\|put\|search\|list\|delete` (category `main` by default), `data get\|put\|patch\|delete\|list`, `files put\|get\|list\|delete\|link --out <file>` | Category and key as the service defines them; a `/` travels as `%2F`. Every write runs the outgoing check; a binary file is checked by its name only, and the command says so. |
+| Inbox | `inbox boxes\|messages\|get\|handled\|attachment --out <file>` | Only on a connection that holds `inbox`. Unhandled mail by default; every answer says it is outside content; signed addresses are never printed, and an attachment is fetched by its signed address without the key. |
+| Any route | `api <METHOD> <path> [--query name=value] [--body-file <f> \| --body -] [--out <file>]` | Everything else the REST API offers, on the Ainoflow host only. A route of an area needs a connection with it; a body is checked like `send` or a write; an answer holding a key or a link goes only to `--out`. |
 | Runtime | `watch`, `wake --agent <herdr agent>`, `listening` | Section 9. |
 | Guard | `outgoing --check <file>` | The same check, for a text written by hand. |
 

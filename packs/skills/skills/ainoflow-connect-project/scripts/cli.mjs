@@ -17,6 +17,7 @@ export const COMMANDS = {
   memory: 'content.mjs',
   data: 'content.mjs',
   files: 'content.mjs',
+  inbox: 'inbox.mjs',
 };
 
 export const usage = `Usage: node .ainoflow/run.mjs <command> [arguments]
