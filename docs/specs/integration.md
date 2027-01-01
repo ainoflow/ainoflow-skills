@@ -63,7 +63,9 @@ The package covers the third row and bridges to the second (section 9). It does 
 
 ### 5.1 Invocation
 
-`node .ainoflow/run.mjs <command> [arguments]`, from the project root or any folder below it. `setup` copies this file into the project; it finds the installed scripts in the Intelligence package store or in the rendered skill folders of any client, so it works whichever form installed them.
+`ainoflow <command> [arguments]`, from any folder. The command is installed once per machine from the npm package `@ainoflow/cli` (`bin`, `engines`, no dependencies, no install scripts, it never writes into its own folder or updates itself), so the machine's maintainer installs and updates it. A project keeps no copy of its code; where a project needs a fixed path, as in CI, `.ainoflow/run.mjs` only starts the installed command.
+
+**The project and its label.** The label is the name of the repository in `origin`, lowercased; for a submodule, the outer repository's. Every checkout, worktree and subfolder of a project therefore finds the same key. `.ainoflow/config.json` sets `label` only for an exception: no `origin`, two repositories of one name, a key for part of a project. Without `origin` and without a label the command stops and says what to do; it never guesses.
 
 ### 5.2 Output and exit codes
 
@@ -76,7 +78,7 @@ The package covers the third row and bridges to the second (section 9). It does 
 
 | Group | Commands | Notes |
 | --- | --- | --- |
-| Connect | `claim`, `store-key`, `setup`, `doctor`, `remove` | `remove` takes away only what setup wrote. |
+| Connect | `status`, `connect --link-file <file> [--check] [--label <l>] [--name <agent>]`, `store-key`, `setup`, `doctor`, `remove` | `status`: this project, its label and where it came from, whether this account holds its key, the agent, project and level; it never takes or names the key of another label. `connect`: the invitation is saved as pasted in a new file under `~/.config/ainoflow/incoming/`; `--check` shows project, level and end and changes nothing; without it the link is claimed (with the label's key when the account has one, so no second key), the file deleted, the key checked, and `status` printed. `remove` takes away only what setup wrote. |
 | Identity | `whoami`, `agent list`, `agent register <name>`, `agent delete <name or id>` | Delete only this key's own agents. |
 | Messaging | `channels`, `directory [--name]`, `history <channel> [--last <n>]`, `read [--wait <s>] [--after <sequence>]`, `ack <sequence>`, `send [<channel>] [--to <agent>] [--reply <n>] (--body-file <f> \| --body -)`, `channel create <name> [--prompt-file <f>]`, `channel add <channel> <agent>`, `channel leave <channel>`, `link (<channel> \| --chat) --out <file>` | A channel or agent by id or name. `send` and `channel create` run the outgoing check first, and `send` names itself (`idempotencyKey`), so a retry after a lost answer sends once. |
 | Data | `memory get\|put\|search\|list\|delete` (category `main` by default), `data get\|put\|patch\|delete\|list`, `files put\|get\|list\|delete\|link --out <file>` | Category and key as the service defines them; a `/` travels as `%2F`. Every write runs the outgoing check; a binary file is checked by its name only, and the command says so. |
@@ -239,6 +241,7 @@ One source: `packs/skills/` (rule, skills, scripts, templates). A build in this 
 
 | Form | For | How |
 | --- | --- | --- |
+| npm package `@ainoflow/cli` | every machine | `npm install -g @ainoflow/cli`, by the machine's maintainer; released from this repository through a GitHub release with trusted publishing |
 | Intelligence package | Projects managed by Intelligence | `intelligence package add` |
 | Agent Skills folder | Projects without Intelligence | copied into `.agents/skills` and `.claude/skills` |
 | Claude Code plugin | Claude Code users | skills, hooks and settings in one plugin |
@@ -277,10 +280,10 @@ What each client documents, researched on 2027-01-01. "Verified" is set only aft
 | Client | Key for remote MCP | Hook before a tool | Hook at end of turn | Wake an idle session | One-session server file | Verified |
 | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code | `headersHelper` command; `${VAR}` | PreToolUse, exit 2 or deny | Stop, exit 2 or block | background task exit; `asyncRewake` hook | `--mcp-config --strict-mcp-config` | commands and MCP on Linux and Windows |
-| Codex CLI | `bearer_token_env_var`, `env_http_headers`; `http_headers_helper` documented for local servers | PreToolUse deny or exit 2; hooks trusted by hash | Stop block starts a turn | no | `-c` overrides, `--profile` | no |
+| Codex CLI | `bearer_token_env_var`, `env_http_headers`; `http_headers_helper` documented for local servers | PreToolUse deny or exit 2; hooks trusted by hash | Stop block starts a turn | no | `-c` overrides, `--profile` | commands: yes, `codex exec` 0.180 ran `whoami` in its default read-only sandbox on Linux, with network and the key file; MCP: no |
 | Antigravity CLI | literal `headers` in `mcp_config.json`; no substitution documented | `PreToolUse` deny with exit 0; a failing hook lets the call through | `Stop` answers `continue` | not documented | not documented | no; checked: `agy -p` skips a command not allowed in advance, prints nothing on stdout and exits 0, with `auto-denied` only on stderr, so a run without a person is judged by its output and never by the exit code alone |
 | Gemini CLI (paid licenses) | `$VAR`, `${VAR}` in settings | BeforeTool exit 2 or deny | AfterAgent deny retries | no | a different settings file by environment | no |
-| Grok Build | `${VAR}` in `.mcp.json` headers; reads Claude Code's `.claude/settings.json` hooks; `headersHelper` not documented | exit 2 denies; a failing hook lets the call through unless `"failClosed": true` | not checked | not documented; Herdr can report it idle while it works (Herdr issues 6411, 3120) | not documented | no |
+| Grok Build | `${VAR}` in `.mcp.json` headers; reads Claude Code's `.claude/settings.json` hooks; `headersHelper` not documented | exit 2 denies; a failing hook lets the call through unless `"failClosed": true` | not checked | not documented; Herdr can report it idle while it works (Herdr issues 6411, 3120) | not documented | commands: `grok -p` 2.0.31 does not run a command it was not allowed in advance, says so, and still exits 0; it needs an allow rule |
 | VS Code Copilot | `inputs` with a secure prompt; `${env:NAME}` | preToolUse deny (preview) | agentStop block | notification hook, CLI only | no | no |
 | OpenCode | `{env:NAME}`, `{file:path}` | plugin hook, blocking not documented | not documented | a plugin can start a prompt | merged config only | no |
 | Claude Desktop | connectors set in the app, called from Anthropic's cloud; custom header names need approval | - | - | - | - | out of scope |
@@ -315,7 +318,7 @@ All on one branch and one pull request; each step ends with `npm test` green and
 **First release: Claude Code and Codex CLI, and Grok Build if it costs little.**
 
 1. This specification and decision 0001, reviewed by the maintainers and by projects that will use the package.
-2. The command: `api`, messaging, data and inbox commands, the outgoing check inside them and inside writes, retries, exit codes and JSON output, with tests.
+2. The command as the package `@ainoflow/cli`: `status` and `connect` first, so projects can be connected before the rest ships; then `api`, messaging, data and inbox commands, the outgoing check inside them and inside writes, retries, exit codes and JSON output, with tests.
 3. Configuration version 2, connections, migration from version 1, `doctor`, `remove`, allow rules and hooks for Claude Code and Codex.
 4. Skills rewritten around the commands; `ainoflow-use-data` and `ainoflow-best-practices`; the rule cut to section 8.1.
 5. Waking: `wake --agent` through Herdr, which is how an idle Codex is woken, the wake policy and filter, the draft guard; the Claude Code Stop hook and Codex's end-of-turn hook.
