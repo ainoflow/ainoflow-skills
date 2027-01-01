@@ -63,7 +63,7 @@ The package covers the third row and bridges to the second (section 9). It does 
 
 ### 5.1 Invocation
 
-`ainoflow <command> [arguments]`, from any folder. The command is installed once per machine from the npm package `@ainoflow/cli` (`bin`, `engines`, no dependencies, no install scripts, it never writes into its own folder or updates itself), so the machine's maintainer installs and updates it. A project keeps no copy of its code; where a project needs a fixed path, as in CI, `.ainoflow/run.mjs` only starts the installed command.
+`ainoflow <command> [arguments]`, from any folder. The command lives in its own repository, `ainoflow/ainoflow-cli`, which takes over sections 4 to 9 as its contract. It is installed once per machine from the npm package `@ainoflow/cli` (`bin`, `engines`, no dependencies, no install scripts, it never writes into its own folder or updates itself), so the machine's maintainer installs and updates it. A project keeps no copy of its code; where a project needs a fixed path, as in CI, `.ainoflow/run.mjs` only starts the installed command.
 
 **The project and its label.** The label is the name of the repository in `origin`, lowercased; for a submodule, the outer repository's. Every checkout, worktree and subfolder of a project therefore finds the same key. `.ainoflow/config.json` sets `label` only for an exception: no `origin`, two repositories of one name, a key for part of a project. Without `origin` and without a label the command stops and says what to do; it never guesses.
 
@@ -241,7 +241,7 @@ One source: `packs/skills/` (rule, skills, scripts, templates). A build in this 
 
 | Form | For | How |
 | --- | --- | --- |
-| npm package `@ainoflow/cli` | every machine | `npm install -g @ainoflow/cli`, by the machine's maintainer; released from this repository through a GitHub release with trusted publishing |
+| npm package `@ainoflow/cli` | every machine | `npm install -g @ainoflow/cli`, by the machine's maintainer; released from `ainoflow/ainoflow-cli` through a GitHub release with trusted publishing |
 | Intelligence package | Projects managed by Intelligence | `intelligence package add` |
 | Agent Skills folder | Projects without Intelligence | copied into `.agents/skills` and `.claude/skills` |
 | Claude Code plugin | Claude Code users | skills, hooks and settings in one plugin |
