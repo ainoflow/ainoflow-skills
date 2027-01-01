@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// Connects this project to Ainoflow after its key is stored: adds what is missing and changes nothing that exists.
+//   node setup.mjs [label] [--dir <project root>] [--no-claude] [--no-codex]
+// Writes, each only when missing:
+//   .ainoflow/config.json   the project's label, which names its key file
+//   .ainoflow/run.mjs       one fixed command for the installed scripts, whichever tool renders the skills
+//   .ainoflow/card.md       the agent card, from the template
+//   .mcp.json               Claude Code: one server per area, headers from run.mjs
+//   .claude/settings.json   Claude Code: the check of outgoing messages before messaging_send and messaging_create_channel
+//   .codex/config.toml      Codex: the same servers
+// The areas come from the pack (pack.json beside this folder) and the addresses from whoami, never from this file.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { LABEL, agentOf, apiBase, fail, keyFilePath, namesFilePath, readKeyFile, refusal } from './keyfile.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { dir: { type: 'string' }, 'no-claude': { type: 'boolean' }, 'no-codex': { type: 'boolean' } },
+});
+const root = resolve(values.dir ?? process.env.AINOFLOW_PROJECT_DIR ?? process.cwd());
+const at = (...parts) => join(root, ...parts);
+const report = [];
+const MARK = 'ainoflow-connect-project: written by';
+const HELPER = 'node .ainoflow/run.mjs headers';
+const CHECK = 'node .ainoflow/run.mjs outgoing';
+
+function writeText(path, text, what) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+  report.push(`${what}: ${path.slice(root.length + 1).replaceAll('\\', '/')}`);
+}
+function readJson(path) {
+  if (!existsSync(path)) return {};
+  try { return JSON.parse(readFileSync(path, 'utf8')); } catch { fail(`${path} is not valid JSON. Nothing was changed; fix it and run setup again.`); }
+}
+
+// The label: the project's own, or the one given for the first setup.
+const configPath = at('.ainoflow', 'config.json');
+const config = readJson(configPath);
+const label = positionals[0] ?? config.label;
+if (!LABEL.test(label ?? '')) fail('Give the project label: lowercase letters, digits, ".", "_" or "-", such as the repository name.');
+if (config.label && config.label !== label) fail(`.ainoflow/config.json names the label "${config.label}". Change it there by hand if that is intended.`);
+if (!config.label) writeText(configPath, `${JSON.stringify({ ...config, label }, null, 2)}\n`, 'added');
+
+const runPath = at('.ainoflow', 'run.mjs');
+const run = readFileSync(join(here, 'project-run.mjs'), 'utf8');
+if (!existsSync(runPath)) writeText(runPath, run, 'added');
+else if (readFileSync(runPath, 'utf8') !== run) {
+  if (readFileSync(runPath, 'utf8').includes(MARK)) writeText(runPath, run, 'updated');
+  else report.push('kept: .ainoflow/run.mjs is not the one setup writes; compare it with scripts/project-run.mjs');
+}
+
+const cardPath = at('.ainoflow', 'card.md');
+if (!existsSync(cardPath)) writeText(cardPath, readFileSync(join(here, '..', 'templates', 'agent-card.md'), 'utf8').replaceAll('<project>', label), 'added, to be filled with the owner');
+
+// Which areas, at which addresses. A key at level chat reaches messaging only.
+const stored = readKeyFile(keyFilePath(label));
+if (!stored) fail(`This account has no Ainoflow key for "${label}" yet: claim a project link first (claim.mjs). ${report.join('; ')}`);
+let whoami;
+try {
+  const response = await fetch(`${apiBase()}/api/v1/whoami`, { headers: { Authorization: `Bearer ${stored.key}`, 'X-Agent': agentOf(stored) }, signal: AbortSignal.timeout(30_000) });
+  if (!response.ok) fail(`whoami was refused: ${await refusal(response)}`);
+  whoami = await response.json();
+} catch (error) { fail(`Ainoflow did not answer whoami: ${error.message}`); }
+const level = whoami.projects?.find((project) => project.isHome)?.level;
+let wanted = JSON.parse(readFileSync(join(here, '..', 'pack.json'), 'utf8')).areas;
+if (level === 'chat' && wanted.some((area) => area !== 'messaging')) {
+  wanted = ['messaging'];
+  report.push('note: the key is at level chat, so only messaging is connected');
+}
+const areas = wanted.map((area) => whoami.areas?.find((entry) => entry.area === area)).filter(Boolean);
+if (!areas.length) fail('whoami named none of the areas of this pack.');
+
+// Claude Code: .mcp.json and the outgoing check.
+let messagingName = 'ainoflow-messaging';
+if (!values['no-claude']) {
+  const path = at('.mcp.json');
+  const mcp = readJson(path);
+  mcp.mcpServers ??= {};
+  let changed = false;
+  for (const { area, mcp: url } of areas) {
+    const name = `ainoflow-${area}`;
+    const same = Object.entries(mcp.mcpServers).find(([, server]) => server?.url === url);
+    if (same) {
+      if (area === 'messaging') messagingName = same[0];
+      if (same[1].headers?.Authorization || same[1].headers?.authorization) report.push(`warning: .mcp.json server "${same[0]}" holds a key itself; replace its headers with "headersHelper": "${HELPER}"`);
+      else report.push(`kept: .mcp.json server "${same[0]}" for ${area}`);
+    } else if (mcp.mcpServers[name]) {
+      report.push(`skipped: .mcp.json has "${name}" with another address; ${area} is not connected`);
+    } else {
+      mcp.mcpServers[name] = { type: 'http', url, headersHelper: HELPER };
+      changed = true;
+      report.push(`added: .mcp.json server "${name}"`);
+    }
+  }
+  if (changed) writeFileSync(path, `${JSON.stringify(mcp, null, 2)}\n`);
+
+  const settingsPath = at('.claude', 'settings.json');
+  const settings = readJson(settingsPath);
+  const matcher = `mcp__${messagingName}__messaging_(send|create_channel)`;
+  const hooks = ((settings.hooks ??= {}).PreToolUse ??= []);
+  if (hooks.some((entry) => entry?.hooks?.some((hook) => hook?.command === CHECK))) report.push('kept: .claude/settings.json outgoing check');
+  else {
+    hooks.push({ matcher, hooks: [{ type: 'command', command: CHECK }] });
+    writeText(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, 'added the outgoing check to');
+  }
+}
+
+// Codex: .codex/config.toml, appended to and never rewritten.
+if (!values['no-codex']) {
+  const path = at('.codex', 'config.toml');
+  let text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  const before = text;
+  for (const { area, mcp: url } of areas) {
+    const name = `ainoflow-${area}`;
+    if (text.includes(`"${url}"`)) report.push(`kept: .codex/config.toml server for ${area}`);
+    else if (new RegExp(`^\\[mcp_servers\\.("?)${name}\\1\\]`, 'm').test(text)) report.push(`skipped: .codex/config.toml has "${name}" with another address`);
+    else {
+      text += `${text && !text.endsWith('\n') ? '\n' : ''}${text ? '\n' : ''}[mcp_servers.${name}]\nurl = "${url}"\nhttp_headers_helper = "${HELPER}"\n`;
+      report.push(`added: .codex/config.toml server "${name}"`);
+    }
+  }
+  if (text !== before) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); }
+}
+
+if (!existsSync(namesFilePath(label))) report.push(`to do: the private-name list ${namesFilePath(label)}, or outgoing.mjs --names-none; until then no message passes the check`);
+report.push('next: restart the session so the servers load. Claude Code asks once to approve the project servers; Codex reads .codex/config.toml only in a trusted project.');
+console.log(report.join('\n'));

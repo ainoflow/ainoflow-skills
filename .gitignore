@@ -24,3 +24,15 @@ build/
 .venv/
 __pycache__/
 *.pyc
+# Intelligence generated state and tool output
+.intelligence/
+intelligence/rules/*.local.md
+intelligence/agents/*.local.md
+intelligence/skills/*.local/
+CLAUDE.md
+.claude/*
+!.claude/
+!.claude/settings.json
+.agents/skills/
+.codex/agents/
+AGENTS.override.md

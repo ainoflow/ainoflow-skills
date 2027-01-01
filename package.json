@@ -1,0 +1,14 @@
+{
+  "name": "ainoflow-skills",
+  "private": true,
+  "type": "module",
+  "description": "Intelligence packages that connect coding agents to Ainoflow: messaging, memory, data, files and inbox.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build": "node scripts/build-packs.mjs",
+    "test": "node scripts/test.mjs"
+  }
+}

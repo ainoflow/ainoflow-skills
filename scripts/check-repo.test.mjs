@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const script = join(dirname(fileURLToPath(import.meta.url)), 'check-repo.mjs');
+function repo() {
+  const root = mkdtempSync(join(tmpdir(), 'ainoflow-check-'));
+  const put = (path, text) => { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); };
+  put('index.yaml', 'packages:\n  "@ainoflow/chat":\n    url: "https://github.com/x/y.git"\n    path: "packs/chat"\n');
+  put('packs/chat/rules/ainoflow.md', '---\ndescription: Keys kept safe\n---\n# Rule\n');
+  put('packs/chat/skills/ainoflow-connect-project/SKILL.md', '---\nname: ainoflow-connect-project\ndescription: "Connects a project"\n---\n# Skill\n');
+  put('packs/chat/skills/ainoflow-connect-project/scripts/a.mjs', 'export {};\n');
+  put('packs/chat/skills/ainoflow-connect-project/scripts/a.test.mjs', 'export {};\n');
+  const run = () => spawnSync(process.execPath, [script, '--root', root], { encoding: 'utf8' });
+  return { put, run, done: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+test('a well-formed repository passes', () => {
+  const r = repo();
+  try { assert.equal(r.run().status, 0, r.run().stderr); } finally { r.done(); }
+});
+
+test('names, frontmatter, the index, missing tests, layout tokens and secrets are reported', () => {
+  const cases = [
+    ['packs/chat/skills/ainoflow-chat/SKILL.md', '---\nname: ainoflow-chat\ndescription: "x"\n---\n', /named ainoflow-<verb>-<noun>/],
+    ['packs/chat/skills/ainoflow-join-channel/SKILL.md', '---\nname: other\ndescription: "x"\n---\n', /name must be "ainoflow-join-channel"/],
+    ['packs/chat/rules/ainoflow-security.md', '---\ndescription: x\n---\n', /the rule of the domain is ainoflow.md/],
+    ['packs/full/skills/ainoflow-use-memory/SKILL.md', '---\nname: ainoflow-use-memory\ndescription: "x"\n---\n', /index.yaml does not name packs\/full/],
+    ['packs/chat/skills/ainoflow-connect-project/scripts/b.mjs', 'export {};\n', /b.mjs has no test/],
+    ['packs/chat/skills/ainoflow-connect-project/scripts/c.mjs', `// ${'<'}package-dir>\n`, /layout token/],
+    ['notes.md', `key ${'akv1.'}abcdefghijklmnop`, /holds an Ainoflow key/],
+    ['notes.md', `see ${'/home/'}someone/work`, /holds a home path/],
+  ];
+  for (const [path, text, reason] of cases) {
+    const r = repo();
+    try {
+      r.put(path, text);
+      const result = r.run();
+      assert.equal(result.status, 1, path);
+      assert.match(result.stderr, reason);
+    } finally { r.done(); }
+  }
+});
