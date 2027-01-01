@@ -98,7 +98,8 @@ function dropOurs(file) {
   const names = Object.entries(data.mcpServers ?? {}).filter(([, server]) => known.includes(server?.url) && server?.headersHelper === HELPER).map(([name]) => name);
   if (!names.length) return;
   for (const name of names) delete data.mcpServers[name];
-  if (file !== '.mcp.json' && !Object.keys(data.mcpServers).length && Object.keys(data).length === 1) rmSync(path);
+  // A file left holding nothing but an empty server list is deleted, whoever made it: it configured nothing.
+  if (!Object.keys(data.mcpServers).length && Object.keys(data).length === 1) rmSync(path);
   else writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
   report.push(`removed from ${shownPath(file)}: ${names.map((name) => `"${name}"`).join(', ')}, written by setup, since the servers are now ${servers === 'opt-in' ? 'opt-in' : 'for every session'}`);
 }

@@ -150,6 +150,19 @@ test('--servers opt-in keeps the servers out of .mcp.json and Codex, remembers t
   } finally { w.done(); }
 });
 
+test('a .mcp.json that setup alone filled is deleted, not left empty, when the servers become opt-in', async () => {
+  const w = await world();
+  try {
+    assert.equal((await w.run()).status, 0);
+    assert.equal(existsSync(w.at('.mcp.json')), true);
+    const opt = await w.run(['demo', '--servers', 'opt-in']);
+    assert.equal(opt.status, 0, opt.stderr);
+    assert.equal(existsSync(w.at('.mcp.json')), false);
+    assert.equal(existsSync(w.at('.codex', 'config.toml')), false);
+    assert.deepEqual(Object.keys(JSON.parse(w.read('.ainoflow', 'mcp.json')).mcpServers), ['ainoflow-messaging']);
+  } finally { w.done(); }
+});
+
 test('a change of mode moves only what setup wrote, both ways, and leaves other servers alone', async () => {
   const w = await world({ packAreas: ['messaging', 'memory'] });
   try {
