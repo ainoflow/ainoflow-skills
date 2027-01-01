@@ -59,7 +59,9 @@ const missing = `No private-name list for "${label}": put one name per line in $
 
 if (values.check) {
   if (!names) fail(missing, 2);
-  const found = problems(readFileSync(values.check, 'utf8'), names);
+  let text;
+  try { text = readFileSync(values.check, 'utf8'); } catch { fail(`Cannot read ${values.check}: save the text to that file first.`); }
+  const found = problems(text, names);
   if (found.length) fail(`Not to be sent: the text ${found.join('; ')}. Remove those words, never reword them past the check.`, 2);
   console.log('Nothing found that must stay here. Still read the text against the agent card.');
   process.exit(0);

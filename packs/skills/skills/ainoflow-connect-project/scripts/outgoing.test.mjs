@@ -68,6 +68,16 @@ test('without a list nothing passes, until the owner records that there are none
   } finally { s.done(); }
 });
 
+test('--check on a file that is not there says so, without a stack trace', () => {
+  const s = setup('North Star Bakery\n');
+  try {
+    const result = s.run(['--check', join(s.dir, 'missing.txt')]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Cannot read .*missing\.txt: save the text to that file first/);
+    assert.doesNotMatch(result.stderr, /at .*\.mjs:\d+/);
+  } finally { s.done(); }
+});
+
 test('as a hook, a missing label exits 2, which blocks the call', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ainoflow-outgoing-'));
   try {
