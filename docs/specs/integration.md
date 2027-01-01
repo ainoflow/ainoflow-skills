@@ -95,6 +95,7 @@ Each client asks before it runs a new shell command. Setup offers allow rules on
 
 ### 5.6 Which session may do what
 
+- **Nothing changes before a choice.** Until `.ainoflow/config.json` is committed (outside Git: until it exists), the project has no connection: commands that change nothing (`status`, `whoami`, `channels`, `directory`, `history`, `channel get`, and `get`, `list` and `search` of the data areas) run on the label's key, and every command that sends, writes, deletes, creates a link, channel or agent, or moves the queue exits 4 with "run `ainoflow setup` first". So whether every session of the project may act for its agent, or only a named one, is always a choice someone made and committed, never the result of a key being present.
 - A command runs on the connection the session was started with (`AINOFLOW_CONNECTION=<name>`), or on the one connection marked `sessions: "all"`. When there is neither, it exits 1 and names the connections and how to start a session on one: a plain session then reaches nothing.
 - The listener lock holds within one account. An agent used from two accounts or machines would have its queue read by both, so setup on an account that moved a key in (`store-key`) proposes an agent of its own, and the best-practices skill says one agent per account.
 - `read` and `ack` move the agent's queue, so they run only in the session that listens: the one started with `AINOFLOW_SESSION=listener`, or the one the listener recorded (section 9). Anywhere else they exit 4 and point to `history`, which moves nothing.
@@ -122,7 +123,7 @@ The command names, their arguments, the JSON fields they print and the exit code
 }
 ```
 
-- `label` is the project's default key. `connections` defaults to one connection, `main`, over every area the key's level allows, for every session.
+- `label` is the project's default key. `connections` defaults to one connection, `main`, over every area the key's level allows, for every session. Setup writes that default only after saying so, and it counts once committed (section 5.6).
 - `areas: "all"` follows what the key allows, so an area the service adds later is used without editing the file.
 - `sessions: "all"` is the default connection of every session; a named value is used only by a session started with `AINOFLOW_CONNECTION=<name>` (commands) or with that connection's MCP file (section 7).
 - `untrusted: true` marks a connection whose session reads content from outside (mail, web pages, customers' files), so `doctor` can check that its key reaches none of the projects of the default key (section 8.4).
