@@ -33,7 +33,10 @@ function refusalText(status, body) {
 // up to `attempts`; any other answer is returned as it is when `accept` lists its status, else it stops.
 // The result: { status, headers, text, json }.
 export async function call(ctx, method, path, { query, body, raw, contentType, headers = {}, accept = [], attempts = 5, timeoutMs = 60_000, wait = pause } = {}) {
-  const url = new URL(path, apiBase());
+  const base = apiBase();
+  const url = new URL(path, base);
+  // Only the service's own address: a path that names another host never takes the key there.
+  if (url.origin !== base || !path.startsWith('/') || path.startsWith('//')) stop(`Not an Ainoflow path: ${path}. Give a path such as /api/v1/whoami.`);
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value === undefined || value === null || value === false) continue;
     for (const item of [value].flat()) url.searchParams.append(name, String(item));

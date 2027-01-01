@@ -24,6 +24,15 @@ test('a well-formed repository passes', () => {
   try { assert.equal(r.run().status, 0, r.run().stderr); } finally { r.done(); }
 });
 
+test('a test fixture needs no test of its own', () => {
+  const r = repo();
+  try {
+    r.put('packs/skills/skills/ainoflow-connect-project/scripts/world.fixture.mjs', 'export const x = 1;\n');
+    const result = r.run();
+    assert.equal(result.status, 0, result.stderr);
+  } finally { r.done(); }
+});
+
 test('a specification may name a skill it only proposes', () => {
   const r = repo();
   try {

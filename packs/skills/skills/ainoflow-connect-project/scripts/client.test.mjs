@@ -78,6 +78,16 @@ test('a service that keeps failing stops after the last attempt', async () => {
   } finally { s.close(); }
 });
 
+test('a path that names another host is refused before any request, so the key never goes there', async () => {
+  const s = await server((req, res) => res.writeHead(200).end('{}'));
+  try {
+    for (const path of ['https://example.com/api/v1/x', '//example.com/api/v1/x', 'api/v1/x']) {
+      await assert.rejects(call(ctx, 'GET', path, { wait: noWait }), (error) => error instanceof Stop && /Not an Ainoflow path/.test(error.message));
+    }
+    assert.equal(s.seen.length, 0);
+  } finally { s.close(); }
+});
+
 test('Retry-After is read in seconds or as a date, and kept between 1 second and 5 minutes', () => {
   assert.equal(retryAfter('7'), 7000);
   assert.equal(retryAfter('0'), 1000);

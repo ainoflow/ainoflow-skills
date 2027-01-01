@@ -50,3 +50,17 @@ test('before a sync it says what to do, and it runs only a named script', () => 
     assert.equal(p.run([]).status, 1);
   } finally { p.done(); }
 });
+
+test('an installation with the command line runs it with every argument; the package store still comes first', () => {
+  const p = project();
+  try {
+    p.install('.claude');
+    const cli = (parts) => writeFileSync(join(p.root, ...parts, 'skills', 'ainoflow-connect-project', 'scripts', 'cli.mjs'),
+      `export async function runCli(argv) { console.log(JSON.stringify({ from: ${JSON.stringify(parts.join('/'))}, args: argv.slice(2), dir: process.env.AINOFLOW_PROJECT_DIR })); }`);
+    cli(['.claude']);
+    assert.deepEqual(JSON.parse(p.run(['send', 'Team', '--to', 'x']).stdout), { from: '.claude', args: ['send', 'Team', '--to', 'x'], dir: p.root });
+    p.install('.intelligence', 'packages', '@ainoflow', 'skills');
+    cli(['.intelligence', 'packages', '@ainoflow', 'skills']);
+    assert.equal(JSON.parse(p.run(['help']).stdout).from, '.intelligence/packages/@ainoflow/skills');
+  } finally { p.done(); }
+});
