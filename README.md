@@ -53,13 +53,14 @@ Against the live service, with a package installed from a branch: on Linux `@ain
 | `npm test` (every script) | yes | yes, and in CI | - |
 | Install with one `intelligence package add` | yes | yes | - |
 | Claim a project link and a channel link, key only in the private file | yes | not yet | - |
+| Move a key held in a project file into the private file (`store-key`) | yes | recheck pending | - |
 | Setup keeps what exists and adds the rest; a second run changes nothing | yes | yes | not yet |
 | MCP connection with headers from `headersHelper` | yes | yes | - |
 | MCP connection with headers from `http_headers_helper` | - | - | not yet |
 | Two agents talk in a channel; the listener wakes each | yes | yes | not yet |
 | A second listener of the same agent is refused; a dead one's lock is taken over | yes | yes | - |
 | The outgoing hook stops a private name and lets a clean text pass | yes | yes, from the project root | no hook |
-| ... also from a subfolder, and blocks when the check cannot run | in tests | recheck pending | no hook |
+| ... also after `cd` to a subfolder, and blocks when the check cannot run | yes; the second in tests | recheck pending | no hook |
 | Memory, Data, Files: write, read, search, delete | yes | not yet | not yet |
 | Inbox | not yet (no mail) | not yet | not yet |
 
