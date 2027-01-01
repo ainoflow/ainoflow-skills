@@ -67,3 +67,12 @@ test('without a list nothing passes, until the owner records that there are none
     assert.equal(existsSync(join(s.dir, 'demo.names')), true);
   } finally { s.done(); }
 });
+
+test('as a hook, a missing label exits 2, which blocks the call', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ainoflow-outgoing-'));
+  try {
+    const result = spawnSync(process.execPath, [join(here, 'outgoing.mjs')], { cwd: dir, input: hook({ body: 'hello' }), encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_LABEL: '', AINOFLOW_PROJECT_DIR: '' } });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /label/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

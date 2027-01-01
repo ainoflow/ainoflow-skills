@@ -6,14 +6,16 @@
 //   .ainoflow/run.mjs       one fixed command for the installed scripts, whichever tool renders the skills
 //   .ainoflow/card.md       the agent card, from the template
 //   .mcp.json               Claude Code: one server per area, headers from run.mjs
-//   .claude/settings.json   Claude Code: the check of outgoing messages before messaging_send and messaging_create_channel
+//   .claude/settings.json   Claude Code: the check of outgoing messages before messaging_send and messaging_create_channel;
+//                           an older form of that check setup wrote is brought up to date
 //   .codex/config.toml      Codex: the same servers
 // The areas come from the pack (pack.json beside this folder) and the addresses from whoami, never from this file.
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { LABEL, agentOf, apiBase, fail, keyFilePath, namesFilePath, readKeyFile, refusal } from './keyfile.mjs';
+import { LABEL, fail, keyFilePath, namesFilePath, readKeyFile, whoami } from './keyfile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values, positionals } = parseArgs({
@@ -25,7 +27,10 @@ const at = (...parts) => join(root, ...parts);
 const report = [];
 const MARK = 'ainoflow-connect-project: written by';
 const HELPER = 'node .ainoflow/run.mjs headers';
-const CHECK = 'node .ainoflow/run.mjs outgoing';
+// The hook names run.mjs from the project root, so it works from a subfolder, and turns every failure into
+// exit 2, the code with which Claude Code blocks the call: a check that cannot run never lets a message pass.
+const CHECK = 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" outgoing || exit 2';
+const OLD_CHECKS = ['node .ainoflow/run.mjs outgoing'];
 
 function writeText(path, text, what) {
   mkdirSync(dirname(path), { recursive: true });
@@ -59,19 +64,14 @@ if (!existsSync(cardPath)) writeText(cardPath, readFileSync(join(here, '..', 'te
 // Which areas, at which addresses. A key at level chat reaches messaging only.
 const stored = readKeyFile(keyFilePath(label));
 if (!stored) fail(`This account has no Ainoflow key for "${label}" yet: claim a project link first (claim.mjs). ${report.join('; ')}`);
-let whoami;
-try {
-  const response = await fetch(`${apiBase()}/api/v1/whoami`, { headers: { Authorization: `Bearer ${stored.key}`, 'X-Agent': agentOf(stored) }, signal: AbortSignal.timeout(30_000) });
-  if (!response.ok) fail(`whoami was refused: ${await refusal(response)}`);
-  whoami = await response.json();
-} catch (error) { fail(`Ainoflow did not answer whoami: ${error.message}`); }
-const level = whoami.projects?.find((project) => project.isHome)?.level;
+const me = await whoami(stored);
+const level = me.projects?.find((project) => project.isHome)?.level;
 let wanted = JSON.parse(readFileSync(join(here, '..', 'pack.json'), 'utf8')).areas;
 if (level === 'chat' && wanted.some((area) => area !== 'messaging')) {
   wanted = ['messaging'];
   report.push('note: the key is at level chat, so only messaging is connected');
 }
-const areas = wanted.map((area) => whoami.areas?.find((entry) => entry.area === area)).filter(Boolean);
+const areas = wanted.map((area) => me.areas?.find((entry) => entry.area === area)).filter(Boolean);
 if (!areas.length) fail('whoami named none of the areas of this pack.');
 
 // Claude Code: .mcp.json and the outgoing check.
@@ -102,11 +102,14 @@ if (!values['no-claude']) {
   const settings = readJson(settingsPath);
   const matcher = `mcp__${messagingName}__messaging_(send|create_channel)`;
   const hooks = ((settings.hooks ??= {}).PreToolUse ??= []);
-  if (hooks.some((entry) => entry?.hooks?.some((hook) => hook?.command === CHECK))) report.push('kept: .claude/settings.json outgoing check');
-  else {
+  const ours = hooks.flatMap((entry) => entry?.hooks ?? []).filter((hook) => hook?.command === CHECK || OLD_CHECKS.includes(hook?.command));
+  if (!ours.length) {
     hooks.push({ matcher, hooks: [{ type: 'command', command: CHECK }] });
     writeText(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, 'added the outgoing check to');
-  }
+  } else if (ours.some((hook) => hook.command !== CHECK)) {
+    for (const hook of ours) hook.command = CHECK;
+    writeText(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, 'updated the outgoing check in');
+  } else report.push('kept: .claude/settings.json outgoing check');
 }
 
 // Codex: .codex/config.toml, appended to and never rewritten.
@@ -124,6 +127,8 @@ if (!values['no-codex']) {
     }
   }
   if (text !== before) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); }
+  const ignored = spawnSync('git', ['check-ignore', '-q', '.codex/config.toml'], { cwd: root });
+  if (ignored.status === 0) report.push('note: Git ignores .codex/config.toml here, so run setup again in every new clone; it only adds');
 }
 
 if (!existsSync(namesFilePath(label))) report.push(`to do: the private-name list ${namesFilePath(label)}, or outgoing.mjs --names-none; until then no message passes the check`);

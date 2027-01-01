@@ -7,9 +7,24 @@ import { dirname, join, resolve } from 'node:path';
 export const LABEL = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const API_BASE = 'https://api.ainoflow.io';
 
-export function fail(message, code = 1) {
+// A hook sets 2, the code with which Claude Code blocks a tool call, so that any failure blocks it too.
+let failCode = 1;
+export function failWith(code) { failCode = code; }
+export function fail(message, code = failCode) {
   console.error(message);
   process.exit(code);
+}
+
+// Who the key's agent is, by id and name, as the service knows it.
+export async function whoami(stored, agent = agentOf(stored)) {
+  const headers = { Authorization: `Bearer ${stored.key}` };
+  if (agent) headers['X-Agent'] = agent;
+  let response;
+  try {
+    response = await fetch(`${apiBase()}/api/v1/whoami`, { headers, signal: AbortSignal.timeout(30_000) });
+  } catch (error) { fail(`Ainoflow did not answer whoami: ${error.message}`); }
+  if (!response.ok) fail(`whoami was refused: ${await refusal(response)}`);
+  return response.json();
 }
 
 // The project's folder of Ainoflow settings: the one .ainoflow/run.mjs names, else found from the working directory upwards.

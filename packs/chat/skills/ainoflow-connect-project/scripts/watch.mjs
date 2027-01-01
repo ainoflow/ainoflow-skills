@@ -8,7 +8,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { agentOf, apiBase, fail, keyDir, projectLabel, refusal, requireKey } from './keyfile.mjs';
+import { agentOf, apiBase, fail, keyDir, projectLabel, refusal, requireKey, whoami } from './keyfile.mjs';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -18,11 +18,15 @@ const label = projectLabel(positionals[0]);
 const stored = requireKey(label);
 const agent = agentOf(stored);
 if (!agent) fail('The key file names no agent. Set AINOFLOW_AGENT or claim again.');
+// The service says who the agent is, so one agent named by id or by name has one lock, and output shows its name.
+const me = (await whoami(stored, agent)).agent;
+if (!me?.id) fail(`${agent} is not an agent of this key.`);
+const shown = me.name ?? me.id;
 
 const alive = (pid) => {
   try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
 };
-const lock = join(keyDir(), `${label}.${agent.replace(/[^A-Za-z0-9._-]/g, '_')}.watch.lock`);
+const lock = join(keyDir(), `${label}.${me.id.replace(/[^A-Za-z0-9._-]/g, '_')}.watch.lock`);
 function takeLock() {
   for (let attempt = 0; attempt < 2; attempt++) {
     try { writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 }); return 0; } catch (error) {
@@ -38,7 +42,7 @@ if (!values.once) {
   const holder = takeLock();
   if (holder) {
     fail(holder > 0
-      ? `Another session listens as ${agent} (process ${holder}). This session does not read the queue: look with messaging_history.`
+      ? `Another session listens as ${shown} (process ${holder}). This session does not read the queue: look with messaging_history.`
       : 'Could not take the listener lock.', 4);
   }
   process.on('exit', () => {
@@ -50,7 +54,7 @@ if (!values.once) {
 const base = apiBase();
 const after = Number(values.after);
 const until = Date.now() + Number(values.minutes) * 60_000;
-const headers = { Authorization: `Bearer ${stored.key}`, 'X-Agent': agent };
+const headers = { Authorization: `Bearer ${stored.key}`, 'X-Agent': me.id };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let failures = 0;
@@ -69,7 +73,7 @@ do {
   failures = 0;
   const items = ((await response.json()).items ?? []).filter((item) => item.sequence > after);
   if (items.length) {
-    console.log(`${items.length} message(s) wait for ${agent}. Read them with messaging_read, then acknowledge with messaging_ack.`);
+    console.log(`${items.length} message(s) wait for ${shown}. Read them with messaging_read, then acknowledge with messaging_ack.`);
     for (const item of items) {
       const where = item.channelName ? `"${item.channelName}"` : `channel ${item.channelId}`;
       console.log(`- sequence ${item.sequence}: ${where} #${item.number} from ${item.fromOwner ? 'THE OWNER' : item.from}`);
@@ -78,5 +82,5 @@ do {
   }
 } while (!values.once && Date.now() < until);
 
-console.log(`No message arrived for ${agent}. Start the listener again to keep listening.`);
+console.log(`No message arrived for ${shown}. Start the listener again to keep listening.`);
 process.exit(values.once ? 3 : 0);

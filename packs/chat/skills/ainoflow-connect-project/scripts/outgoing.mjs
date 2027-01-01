@@ -2,13 +2,14 @@
 // Stops a message that holds what must stay in this project: credentials, email addresses, and the names in the
 // account's private list (<label>.names beside the key: clients, people, products). It catches what has a known
 // form or name; reading the text against the agent card stays the sender's job.
-//   node outgoing.mjs [label]                  Claude Code PreToolUse hook: the tool call arrives on stdin
+//   node outgoing.mjs [label]                  Claude Code PreToolUse hook: the tool call arrives on stdin;
+//                                              it denies, or exits 2 on any failure, which blocks the call too
 //   node outgoing.mjs [label] --check <file>   check a text; exit 0 clean, 2 refused
 //   node outgoing.mjs [label] --names-none     record that this project has no private names
 // Without a list nothing passes: an owner who has no private names says so once with --names-none.
 import { existsSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { fail, namesFilePath, projectLabel, writePrivate } from './keyfile.mjs';
+import { fail, failWith, namesFilePath, projectLabel, writePrivate } from './keyfile.mjs';
 
 const CREDENTIALS = [
   ['an Ainoflow key', /akv1\.[\w.-]{8,}/],
@@ -41,6 +42,8 @@ const strings = (value) => typeof value === 'string' ? [value]
   : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { check: { type: 'string' }, 'names-none': { type: 'boolean' } } });
+// As a hook, every failure exits 2, so a broken setup blocks the message instead of letting it pass.
+if (!values.check && !values['names-none']) failWith(2);
 const label = projectLabel(positionals[0]);
 
 if (values['names-none']) {

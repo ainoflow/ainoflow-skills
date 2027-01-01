@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -37,7 +37,7 @@ async function world({ packAreas = ['messaging'], level = 'write' } = {}) {
     child.on('close', (status) => resolve({ status, stdout, stderr }));
   });
   const at = (...parts) => join(project, ...parts);
-  return { seen, run, at, read: (...parts) => readFileSync(at(...parts), 'utf8'), done: () => { http.close(); rmSync(dir, { recursive: true, force: true }); } };
+  return { seen, run, at, keys, copy, read: (...parts) => readFileSync(at(...parts), 'utf8'), done: () => { http.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 
 test('a fresh project gets the config, run.mjs, the card and settings for both tools, and no key', async () => {
@@ -51,7 +51,7 @@ test('a fresh project gets the config, run.mjs, the card and settings for both t
     assert.deepEqual(JSON.parse(w.read('.mcp.json')), { mcpServers: { 'ainoflow-messaging': { type: 'http', url: mcp('messaging'), headersHelper: 'node .ainoflow/run.mjs headers' } } });
     const hook = JSON.parse(w.read('.claude', 'settings.json')).hooks.PreToolUse[0];
     assert.equal(hook.matcher, 'mcp__ainoflow-messaging__messaging_(send|create_channel)');
-    assert.equal(hook.hooks[0].command, 'node .ainoflow/run.mjs outgoing');
+    assert.equal(hook.hooks[0].command, 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" outgoing || exit 2');
     assert.equal(w.read('.codex', 'config.toml'), `[mcp_servers.ainoflow-messaging]\nurl = "${mcp('messaging')}"\nhttp_headers_helper = "node .ainoflow/run.mjs headers"\n`);
     for (const file of ['.mcp.json', '.codex/config.toml', '.claude/settings.json', '.ainoflow/config.json']) assert.doesNotMatch(w.read(file), /akv1|example-secret/);
     assert.match(result.stdout, /to do: the private-name list/);
@@ -116,5 +116,44 @@ test('invalid JSON, another label or a server that holds a key stop or warn with
     assert.equal(other.status, 1);
     assert.match(other.stderr, /names the label "demo"/);
     assert.equal(existsSync(w.at('.ainoflow', 'card.md')), true);
+  } finally { w.done(); }
+});
+
+test('an older outgoing check is brought up to date instead of kept', async () => {
+  const w = await world();
+  try {
+    mkdirSync(w.at('.claude'));
+    writeFileSync(w.at('.claude', 'settings.json'), JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'mcp__ainoflow-messaging__messaging_(send|create_channel)', hooks: [{ type: 'command', command: 'node .ainoflow/run.mjs outgoing' }] }] } }));
+    const result = await w.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /updated the outgoing check/);
+    const hooks = JSON.parse(w.read('.claude', 'settings.json')).hooks.PreToolUse;
+    assert.equal(hooks.length, 1);
+    assert.equal(hooks[0].hooks[0].command, 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" outgoing || exit 2');
+  } finally { w.done(); }
+});
+
+// The hook command as Claude Code runs it, through a shell, from a subfolder of the project.
+const bash = spawnSync('bash', ['-c', 'exit 0']).status === 0;
+test('the hook blocks a private name from a subfolder, and blocks everything when the check cannot run', { skip: !bash && 'no bash' }, async () => {
+  const w = await world();
+  try {
+    assert.equal((await w.run()).status, 0);
+    cpSync(w.copy, w.at('.claude', 'skills', 'ainoflow-connect-project'), { recursive: true });
+    writeFileSync(join(w.keys, 'demo.names'), 'North Star Bakery\n');
+    mkdirSync(w.at('src', 'deep'), { recursive: true });
+    const command = JSON.parse(w.read('.claude', 'settings.json')).hooks.PreToolUse[0].hooks[0].command;
+    const call = (body) => JSON.stringify({ tool_name: 'mcp__ainoflow-messaging__messaging_send', tool_input: { body } });
+    const hook = (input, cwd = w.at('src', 'deep')) => spawnSync('bash', ['-c', command], { cwd, input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: w.at(), AINOFLOW_KEY_DIR: w.keys, AINOFLOW_LABEL: '', AINOFLOW_PROJECT_DIR: '' } });
+    const denied = hook(call('North Star Bakery wants a quote'));
+    assert.equal(denied.status, 0, denied.stderr);
+    assert.equal(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision, 'deny');
+    const clean = hook(call('The release is ready'));
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.equal(clean.stdout, '');
+    rmSync(w.at('.ainoflow', 'config.json'));
+    assert.equal(hook(call('The release is ready')).status, 2, 'no label blocks the call');
+    rmSync(w.at('.claude', 'skills'), { recursive: true });
+    assert.equal(hook(call('The release is ready')).status, 2, 'no installed skills block the call');
   } finally { w.done(); }
 });

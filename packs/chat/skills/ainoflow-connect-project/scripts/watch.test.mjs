@@ -10,10 +10,15 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const key = 'akv1.example-secret-key';
 
-// Answers the events route; `reply` decides per request, so a test can hold a read open.
+// Answers whoami for the two agents of the key, and hands the events route to `reply`, so a test can hold a read open.
+const agents = { 'agent-1': 'demo/root', 'demo/root': 'demo/root', 'demo/t2': 'demo/t2' };
 async function server(reply) {
   const seen = [];
   const http = createServer((req, res) => {
+    if (req.url.startsWith('/api/v1/whoami')) {
+      const name = agents[req.headers['x-agent']];
+      return json(res, 200, { agent: name ? { id: name === 'demo/root' ? 'agent-1' : 'agent-2', name } : null });
+    }
     seen.push({ url: req.url, headers: req.headers });
     reply(req, res, seen.length);
   });
@@ -43,7 +48,7 @@ test('it ends when a message waits, names who wrote where, and prints no body an
   try {
     const { status, stdout, stderr } = await start([], { AINOFLOW_API_BASE: s.base, AINOFLOW_KEY_DIR: k.dir }).ended;
     assert.equal(status, 0, stderr);
-    assert.match(stdout, /2 message\(s\) wait/);
+    assert.match(stdout, /2 message\(s\) wait for demo\/root/);
     assert.match(stdout, /sequence 7: "Release" #17 from other\/root/);
     assert.match(stdout, /sequence 8: .* from THE OWNER/);
     assert.doesNotMatch(stdout + stderr, /secret plan|example-secret/);
@@ -74,7 +79,9 @@ test('a second listener of the same agent is refused while the first lives, and 
     for (let i = 0; i < 100 && !readdirSync(k.dir).some((f) => f.endsWith('.lock')); i++) await new Promise((r) => setTimeout(r, 20));
     const second = await start([], env).ended;
     assert.equal(second.status, 4);
-    assert.match(second.stderr, new RegExp(`Another session listens as agent-1 \\(process ${first.child.pid}\\)`));
+    assert.match(second.stderr, new RegExp(`Another session listens as demo/root \\(process ${first.child.pid}\\)`));
+    const byName = await start([], { ...env, AINOFLOW_AGENT: 'demo/root' }).ended;
+    assert.equal(byName.status, 4, 'the same agent named by its name shares the lock');
     const other = start([], { ...env, AINOFLOW_AGENT: 'demo/t2' });
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(other.child.exitCode, null, 'another agent of the same key may listen');
@@ -92,6 +99,17 @@ test('a second listener of the same agent is refused while the first lives, and 
       assert.equal(existsSync(join(k.dir, 'demo.agent-1.watch.lock')), false);
     } finally { s2.close(); }
   } finally { k.done(); }
+});
+
+test('an agent the key does not have is refused before it listens', async () => {
+  const k = keys();
+  const s = await server((req, res) => json(res, 200, { items: [] }));
+  try {
+    const result = await start([], { AINOFLOW_API_BASE: s.base, AINOFLOW_KEY_DIR: k.dir, AINOFLOW_AGENT: 'other/root' }).ended;
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /other\/root is not an agent of this key/);
+    assert.equal(s.seen.length, 0);
+  } finally { s.close(); k.done(); }
 });
 
 test('a refusal stops it with the reason and no key', async () => {

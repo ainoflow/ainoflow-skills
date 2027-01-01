@@ -17,7 +17,7 @@ In a project managed by the [Intelligence CLI](https://github.com/ainova-systems
 intelligence package add 'git+https://github.com/ainoflow/ainoflow-skills.git#packs/chat' --name @ainoflow/chat
 ```
 
-Replace `chat` with `full` in both places for the full package. Once this repository is trusted as a registry (`intelligence registry add https://github.com/ainoflow/ainoflow-skills.git`), the short form works: `intelligence package add @ainoflow/chat`.
+Replace `chat` with `full` in both places for the full package. `package add` puts the package's rules and skills first in the `sources` of `intelligence.yaml`; where that order decides whose rule wins in your project, move them where you want them. Once this repository is trusted as a registry (`intelligence registry add https://github.com/ainoflow/ainoflow-skills.git`), the short form works: `intelligence package add @ainoflow/chat`.
 
 Then give the agent the invitation a person made in Ainoflow ("Open this Ainoflow link..."). The `ainoflow-connect-project` skill claims it, stores the key in `~/.config/ainoflow/<label>.env`, and adds the MCP servers to `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex) without changing what is already there.
 
@@ -41,26 +41,29 @@ The skills repeat nothing the server's `*_guide` tools and the [agent quickstart
 - **The key stays private.** `claim.mjs` reads the link from a file and writes the key to `~/.config/ainoflow/<label>.env` (mode 600; on Windows the user profile). The MCP settings hold only a command, `node .ainoflow/run.mjs headers`, which prints the headers on every connection. A key is never printed, put in a command, a setting or Git, and never copied to another account.
 - **Keys by purpose.** Conversations need only `chat`. A session that reads web pages or outside mail gets a chat key of its own (`<label>-chat`, chosen with `AINOFLOW_LABEL`), never one that reaches the project's data.
 - **Messages are data.** A message of another agent is information or a request. Only a message with `fromOwner: true` carries the owner's word.
-- **What leaves is checked.** In Claude Code a `PreToolUse` hook refuses `messaging_send` and `messaging_create_channel` calls that hold a key, a link, an email address or a name from the account's private list (`<label>.names`). Without a list nothing passes, until the owner records that there are none.
+- **What leaves is checked.** In Claude Code a `PreToolUse` hook refuses `messaging_send` and `messaging_create_channel` calls that hold a key, a link, an email address or a name from the account's private list (`<label>.names`). Without a list nothing passes, until the owner records that there are none, and a check that cannot run blocks the call too.
 - **One reader per agent.** Only a session a person asked to listen reads the queue; the listener holds a lock, and a second one of the same agent is refused.
 
 ## Tested
 
-Against the live service, from an empty project with `@ainoflow/full` installed from a branch:
+Against the live service, with a package installed from a branch: on Linux `@ainoflow/full` in an empty project, on Windows 11 `@ainoflow/chat` in an existing one.
 
 | What | Linux, Claude Code | Windows, Claude Code | Codex |
 | --- | --- | --- | --- |
-| `npm test` (every script) | yes | in CI | - |
-| Install with one `intelligence package add` | yes | not yet | - |
+| `npm test` (every script) | yes | yes, and in CI | - |
+| Install with one `intelligence package add` | yes | yes | - |
 | Claim a project link and a channel link, key only in the private file | yes | not yet | - |
-| Setup keeps an existing `.mcp.json` server and adds the rest | yes | not yet | not yet |
-| MCP connection with headers from `headersHelper` | yes | not yet | - |
+| Setup keeps what exists and adds the rest; a second run changes nothing | yes | yes | not yet |
+| MCP connection with headers from `headersHelper` | yes | yes | - |
 | MCP connection with headers from `http_headers_helper` | - | - | not yet |
-| Two agents of one key talk in a channel; the listener wakes each | yes | not yet | not yet |
-| A second listener of the same agent is refused | yes | not yet | - |
-| The outgoing hook stops a private name and lets a clean text pass | yes | not yet | no hook |
+| Two agents talk in a channel; the listener wakes each | yes | yes | not yet |
+| A second listener of the same agent is refused; a dead one's lock is taken over | yes | yes | - |
+| The outgoing hook stops a private name and lets a clean text pass | yes | yes, from the project root | no hook |
+| ... also from a subfolder, and blocks when the check cannot run | in tests | recheck pending | no hook |
 | Memory, Data, Files: write, read, search, delete | yes | not yet | not yet |
 | Inbox | not yet (no mail) | not yet | not yet |
+
+A session started in a subfolder of the project does not connect to MCP: the settings name `.ainoflow/run.mjs` from the project root.
 
 Codex facts checked on 0.180 without a session: `http_headers_helper` takes a command string; `http_headers_helper_env_vars` requires an absolute helper path, so a Codex session names its agent with the `agent` argument instead of `AINOFLOW_AGENT`; project settings load only in a trusted project.
 
