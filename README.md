@@ -46,7 +46,7 @@ The skills repeat nothing the server's `*_guide` tools and the [agent quickstart
 
 ## Tested
 
-Against the live service, with a package installed from a branch: on Linux `@ainoflow/full` in an empty project, on Windows 11 `@ainoflow/chat` in an existing one.
+Against the live service, with a package installed from a branch: on Linux `@ainoflow/full` in an empty project, on Windows 11 `@ainoflow/chat` and `@ainoflow/full` in existing ones.
 
 | What | Linux, Claude Code | Windows, Claude Code | Codex |
 | --- | --- | --- | --- |
@@ -61,7 +61,7 @@ Against the live service, with a package installed from a branch: on Linux `@ain
 | A second listener of the same agent is refused; a dead or abandoned lock is taken over | yes | yes | - |
 | The outgoing hook stops a private name and lets a clean text pass | yes | yes, from the project root | no hook |
 | ... also after `cd` to a subfolder, and blocks when the check cannot run | yes; the second in tests | yes | no hook |
-| Memory, Data, Files: write, read, search, delete | yes | not yet | not yet |
+| Memory, Data, Files: write, read, search, delete | yes | yes | not yet |
 | Inbox | not yet (no mail) | not yet | not yet |
 
 A session started in a subfolder of the project does not connect to MCP: the settings name `.ainoflow/run.mjs` from the project root.
