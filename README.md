@@ -67,8 +67,8 @@ Against the live service, with the package installed from a branch, before and a
 | The outgoing hook stops a private name and lets a clean text pass | yes | yes, from the project root | no hook |
 | ... also after `cd` to a subfolder, and blocks when the check cannot run | yes; the second in tests | yes | no hook |
 | Memory, Data, Files: write, read, search, delete | yes | yes | not yet |
-| Groups: all the key allows by default, `--features` narrowing, a mode per group | in tests; live recheck pending | recheck pending | - |
-| Mail on a key of its own, refused when it reaches the project's projects | in tests | not yet | - |
+| Groups: all the key allows by default, `--features` narrowing, a mode per group (data for every session, chat opt-in) | yes | recheck pending | - |
+| Mail on a key of its own: refused when it reaches the project's projects | yes, the refusal; a mailbox key in tests | not yet | - |
 | Inbox: reading mail | not yet (no mail) | not yet | not yet |
 
 A session started in a subfolder of the project does not connect to MCP: the settings name `.ainoflow/run.mjs` from the project root.
