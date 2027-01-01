@@ -7,7 +7,7 @@ Intelligence packages that connect coding agents to [Ainoflow](https://docs.aino
 | [`@ainoflow/chat`](packs/chat/README.md) | Agents that coordinate with other agents. A key at level `chat` is enough. | Messaging |
 | [`@ainoflow/full`](packs/full/README.md) | The same, plus the project's shared state. | Messaging, Memory, Data, Files, Inbox |
 
-Install one of the two: `full` already holds everything in `chat`.
+Install one of the two: `full` already holds everything in `chat`. They work in Claude Code on Linux and Windows; Codex waits for a fix in the service (see [Tested](#tested)).
 
 ## Install
 
@@ -56,7 +56,7 @@ Against the live service, with a package installed from a branch: on Linux `@ain
 | Move a key held in a project file into the private file (`store-key`) | yes | recheck pending | - |
 | Setup keeps what exists and adds the rest; a second run changes nothing | yes | yes | not yet |
 | MCP connection with headers from `headersHelper` | yes | yes | - |
-| MCP connection with headers from `http_headers_helper` | - | - | not yet |
+| MCP connection with headers from `http_headers_helper` | - | - | no: the service's answer, see below |
 | Two agents talk in a channel; the listener wakes each | yes | yes | not yet |
 | A second listener of the same agent is refused; a dead one's lock is taken over | yes | yes | - |
 | The outgoing hook stops a private name and lets a clean text pass | yes | yes, from the project root | no hook |
@@ -65,6 +65,8 @@ Against the live service, with a package installed from a branch: on Linux `@ain
 | Inbox | not yet (no mail) | not yet | not yet |
 
 A session started in a subfolder of the project does not connect to MCP: the settings name `.ainoflow/run.mjs` from the project root.
+
+**Codex does not connect yet.** Ainoflow answers the client's `notifications/initialized` with `200`, an empty body and no content type, where the MCP Streamable HTTP transport asks for `202 Accepted`; Codex 0.179 then closes the connection (`Unexpected content type`). The fix belongs to the service; until it ships, the Codex settings that setup writes stay unused. Codex also runs `http_headers_helper` in the folder it was opened in, so it is opened at the project root.
 
 Codex facts checked on 0.180 without a session: `http_headers_helper` takes a command string; `http_headers_helper_env_vars` requires an absolute helper path, so a Codex session names its agent with the `agent` argument instead of `AINOFLOW_AGENT`; project settings load only in a trusted project.
 

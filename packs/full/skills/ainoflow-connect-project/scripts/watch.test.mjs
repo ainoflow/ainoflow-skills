@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -99,6 +99,29 @@ test('a second listener of the same agent is refused while the first lives, and 
       assert.equal(existsSync(join(k.dir, 'demo.agent-1.watch.lock')), false);
     } finally { s2.close(); }
   } finally { k.done(); }
+});
+
+test('a lock untouched for two minutes is abandoned even when its process id is alive, and a listener keeps its own fresh', async () => {
+  const k = keys();
+  const lock = join(k.dir, 'demo.agent-1.watch.lock');
+  const old = new Date(Date.now() - 180_000);
+  const s = await server((req, res) => json(res, 200, { items: [message(1)] }));
+  try {
+    writeFileSync(lock, String(process.pid));
+    utimesSync(lock, old, old);
+    const result = await start([], { AINOFLOW_API_BASE: s.base, AINOFLOW_KEY_DIR: k.dir }).ended;
+    assert.equal(result.status, 0, result.stderr);
+  } finally { s.close(); }
+  const held = await server(() => { /* holds every read open */ });
+  const env = { AINOFLOW_API_BASE: held.base, AINOFLOW_KEY_DIR: k.dir, AINOFLOW_WATCH_BEAT_MS: '50' };
+  const first = start([], env);
+  try {
+    for (let i = 0; i < 100 && !existsSync(lock); i++) await new Promise((r) => setTimeout(r, 20));
+    utimesSync(lock, old, old);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.ok(Date.now() - statSync(lock).mtimeMs < 5_000, 'the listener touched its lock');
+    assert.equal((await start([], env).ended).status, 4);
+  } finally { first.child.kill(); await first.ended; held.close(); k.done(); }
 });
 
 test('an agent the key does not have is refused before it listens', async () => {
