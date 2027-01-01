@@ -9,37 +9,10 @@
 // Without a list nothing passes: an owner who has no private names says so once with --names-none.
 import { existsSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { noListMessage, privateNames, problems, strings } from './guard.mjs';
 import { fail, failWith, namesFilePath, projectLabel, writePrivate } from './keyfile.mjs';
 
-const CREDENTIALS = [
-  ['an Ainoflow key', /akv1\.[\w.-]{8,}/],
-  ['an Ainoflow link, which is a credential', /\b(alnk|aonb)_[0-9a-zA-Z]{16,}/],
-  ['a GitHub token', /\b(gh[pousr]_\w{20,}|github_pat_\w{20,})/],
-  ['a model provider key', /\bsk-[\w-]{20,}/],
-  ['a bot token', /\b\d{8,12}:[\w-]{30,}|\bxox[a-z]-[\w-]{10,}/],
-  ['a private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ['a bearer credential', /\bBearer\s+[\w.~+/-]{20,}/],
-];
-const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
-
-export function problems(text, names) {
-  const found = CREDENTIALS.filter(([, pattern]) => pattern.test(text)).map(([what]) => `holds ${what}`);
-  for (const address of text.match(EMAIL) ?? []) if (address !== 'git@github.com') found.push('holds an email address');
-  for (const name of names) {
-    const words = name.split(/[\s-]+/).filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]*');
-    if (words && new RegExp(`(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`, 'iu').test(text)) found.push(`names "${name}" from the private list`);
-  }
-  return [...new Set(found)];
-}
-
-function privateNames(label) {
-  const file = namesFilePath(label);
-  if (!existsSync(file)) return null;
-  return readFileSync(file, 'utf8').split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
-}
-
-const strings = (value) => typeof value === 'string' ? [value]
-  : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
+export { problems };
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { check: { type: 'string' }, 'names-none': { type: 'boolean' } } });
 // As a hook, every failure exits 2, so a broken setup blocks the message instead of letting it pass.
@@ -55,7 +28,7 @@ if (values['names-none']) {
 }
 
 const names = privateNames(label);
-const missing = `No private-name list for "${label}": put one name per line in ${namesFilePath(label)}, or record that there are none with outgoing.mjs --names-none.`;
+const missing = noListMessage(label);
 
 if (values.check) {
   if (!names) fail(missing, 2);

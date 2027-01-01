@@ -15,6 +15,12 @@ export function fail(message, code = failCode) {
   process.exit(code);
 }
 
+// A stop a library function throws, so a test can catch it; the command line prints its message and exits with its code.
+export class Stop extends Error {
+  constructor(message, code = 1) { super(message); this.code = code; }
+}
+export const stop = (message, code = 1) => { throw new Stop(message, code); };
+
 // Who the key's agent is, by id and name, as the service knows it.
 export async function whoami(stored, agent = agentOf(stored)) {
   const headers = { Authorization: `Bearer ${stored.key}` };
