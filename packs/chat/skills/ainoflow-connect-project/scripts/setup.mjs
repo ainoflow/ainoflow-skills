@@ -187,6 +187,6 @@ if (!values['no-codex'] && !optIn) {
 
 if (!existsSync(namesFilePath(label))) report.push(`to do: the private-name list ${namesFilePath(label)}, or outgoing.mjs --names-none; until then no message passes the check`);
 report.push(optIn
-  ? 'next: start the session that talks through Ainoflow with `claude --mcp-config .ainoflow/mcp.json`, from the project root; other sessions do not load these servers.'
+  ? 'next: start the session that talks through Ainoflow from the project root with `claude --mcp-config .ainoflow/mcp.json`; a request to it goes before the flag, `claude "<request>" --mcp-config .ainoflow/mcp.json`. Other sessions do not load these servers.'
   : 'next: restart the session from the project root so the servers load. Claude Code asks once to approve the project servers; Codex reads .codex/config.toml only in a trusted project.');
 console.log(report.join('\n'));

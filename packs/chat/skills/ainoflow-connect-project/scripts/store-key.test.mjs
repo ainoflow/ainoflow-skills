@@ -65,7 +65,7 @@ test('--field reads the key from a JSON file', async () => {
     const result = await w.run(['--from', jsonFrom, '--field', 'ainoflow.apiKey', '--agent', 'demo/root']);
     assert.equal(result.status, 0, result.stderr);
     assert.match(readFileSync(w.keyFile, 'utf8'), /^AINOFLOW_API_KEY=akv1\.example-secret-key$/m);
-    assert.match(JSON.parse(result.stdout).next, /Delete the field ainoflow\.apiKey/);
+    assert.match(JSON.parse(result.stdout).next, /Delete the field ainoflow\.apiKey from .*, unless another program still reads the key there/);
     for (const out of [notString, notJson, both, result]) assert.doesNotMatch(out.stdout + out.stderr, /example-secret/);
   } finally { w.done(); }
 });

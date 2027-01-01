@@ -40,5 +40,5 @@ console.log(JSON.stringify({
   kid: me.kid,
   agent: me.agent,
   projects: (me.projects ?? []).map(({ name, level, isHome }) => ({ name, level, isHome })),
-  next: `Delete ${values.field ? `the field ${name}` : `the ${name} line`} from ${values.from}; the key now lives only in the private file.`,
+  next: `Delete ${values.field ? `the field ${name}` : `the ${name} line`} from ${values.from}, unless another program still reads the key there; only then does it live in the private file alone.`,
 }, null, 2));
