@@ -7,7 +7,7 @@ test('help lists the commands, and an unknown command says so', async () => {
   try {
     const help = await w.run(['help']);
     assert.equal(help.status, 0);
-    assert.match(help.stdout, /api, headers, watch/);
+    for (const name of ['api', 'send', 'read', 'headers', 'watch', 'setup']) assert.ok(help.stdout.split(/[\s,]+/).includes(name), name);
     const unknown = await w.run(['nothing']);
     assert.equal(unknown.status, 1);
     assert.match(unknown.stderr, /Unknown command "nothing"/);

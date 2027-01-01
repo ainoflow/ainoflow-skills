@@ -13,6 +13,7 @@ const SCRIPTS = ['headers', 'watch', 'listening', 'outgoing', 'claim', 'store-ke
 // The other commands, by the module that holds them.
 export const COMMANDS = {
   api: 'api.mjs',
+  ...Object.fromEntries(['whoami', 'agent', 'channels', 'directory', 'history', 'read', 'ack', 'send', 'channel', 'link'].map((name) => [name, 'messaging.mjs'])),
 };
 
 export const usage = `Usage: node .ainoflow/run.mjs <command> [arguments]
