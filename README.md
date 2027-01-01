@@ -5,7 +5,7 @@ Intelligence packages that connect coding agents to [Ainoflow](https://docs.aino
 | Package | For | Connects |
 | --- | --- | --- |
 | [`@ainoflow/chat`](packs/chat/README.md) | Agents that coordinate with other agents. A key at level `chat` is enough. | Messaging |
-| [`@ainoflow/full`](packs/full/README.md) | The same, plus the project's shared state. | Messaging, Memory, Data, Files, Inbox |
+| [`@ainoflow/full`](packs/full/README.md) | Everything in `chat` (its rule and four messaging skills), plus four skills for the project's shared state. A key at level `read` or `write`. | Messaging, Memory, Data, Files, Inbox |
 
 Install one of the two: `full` already holds everything in `chat`. They work in Claude Code on Linux and Windows; Codex waits for a fix in the service (see [Tested](#tested)).
 
