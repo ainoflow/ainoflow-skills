@@ -1,6 +1,6 @@
 # Ainoflow integration for coding agents: specification
 
-- **Status:** Proposed, with [decision 0001](../decisions/0001-integration-approach.md). Nothing here is merged or released until the maintainers accept it.
+- **Status:** Accepted with [decision 0001](../decisions/0001-integration-approach.md), by the merge of the pull request that adds it. Changes to it go through a pull request.
 - **Scope:** what the package `@ainoflow/skills` gives an agent, how it is installed and connected, the command contract, configuration, policy, waking, delivery forms, client support and how it is verified.
 - **Replaces:** the grouped design now in `main` (6348325); section 6.4 says what happens to it.
 
@@ -53,11 +53,11 @@ The package covers the third row and bridges to the second (section 9). It does 
 
 ## 4. Keys
 
-- **Claim.** The person pastes an invitation; the agent writes it to a private temporary file outside the repository, and `claim` reads it there, shows the project and level it grants (`--open`, changing nothing), then claims it. A new key goes to the key file; an account that already holds a key for the label claims with it and gets no second key. The output names the agent and the key's `kid`, never the key.
+- **Claim.** The person pastes an invitation; the agent writes it to a new file in `~/.config/ainoflow/incoming/`, and `connect` reads it there, shows the project and level it grants (`--check`, changing nothing), then claims it. A new key goes to the key file; an account that already holds a key for the label claims with it and gets no second key. The output names the agent and the key's `kid`, never the key.
 - **Existing key.** `store-key` moves a key the account already holds, under a label of this project (section 5.1), in a project file (`NAME=value` or a JSON field) into the key file after the service confirms it, and prints the `kid`.
 - **Reading the key.** Every command reads the key file of the connection's label. In CI, where the service sets the variable `CI`, a command that finds no key file reads `AINOFLOW_API_KEY`, which whoever sets up the job stores as a secret. Outside CI the environment is never read for the key, so a key exported in one shell never reaches a session unasked. A job that calls the REST API itself is not affected by the package.
 - **Several keys.** Each label is its own file: a chat-level key for a session that reads web pages (`<label>-chat`), a key of a quarantine project for intake (`<label>-intake`), and so on.
-- **Rotation and loss.** The owner revokes a key in Ainoflow; the account claims a new link under the same label; `claim` replaces the file only with `--replace`. A key seen on a screen or in a log is treated as lost.
+- **Rotation and loss.** The owner revokes a key in Ainoflow; the account claims a new link under the same label once the person has moved the old key file away; `connect` never replaces a key file. A key seen on a screen or in a log is treated as lost.
 
 ## 5. The command
 
@@ -84,18 +84,22 @@ The package covers the third row and bridges to the second (section 9). It does 
 | --- | --- | --- |
 | Connect | `status`, `connect --link-file <file> [--check] [--label <l>] [--name <agent>]`, `store-key`, `setup`, `doctor`, `remove` | `status`: this project, its label and where it came from (`labelFrom`), whether this account holds its key, the agent, project and level, the command's `version`, and `configured` (whether a committed configuration is in force), with `next` saying the one step that is missing; it never takes or names the key of another label. `connect`: the invitation is saved as pasted in a new file under `~/.config/ainoflow/incoming/`; `--name <agent>` must start with `<label>/`, and an agent the key does not have yet is registered first, as part of connecting (so it runs before a configuration is committed, section 5.6); if the invitation is then refused, the agent stays and the command says so; `--check` shows project, level and end and changes nothing; without it the link is claimed (with the label's key when the account has one, so no second key), the file deleted, the key checked, and `status` printed. `setup [--clients <list>] [--mcp \| --no-mcp] [--allow messaging \| --allow read]` writes what section 6.2 lists for the clients found or named (from the file, else `.claude/` or `CLAUDE.md` and `.codex/` or `AGENTS.md`, else both) and prints `label`, `labelFrom`, `configured`, `clients`, `mcp`, `allow`, `connections`, `added`, `updated`, `removed`, `kept`, `notes`, `policy`, `notInForce` and `next`; the first version's flags exit 1 and name their replacement. `connection add <name> --label <label> --areas <list> [--sessions <name>] [--untrusted]`, `connection remove <name>` and `connection list` change the connections of section 6.1, so nobody edits the file by hand. `remove` takes away only what setup wrote. |
 | Identity | `whoami`, `agent list`, `agent register <name>`, `agent delete <name or id>` | Delete only this key's own agents. |
-| Messaging | `channels`, `directory [--name]`, `history <channel> [--last <n>]`, `read [--wait <s>] [--after <sequence>]`, `ack <sequence>`, `send [<channel>] [--to <agent>] [--reply <n>] (--body-file <f> \| --body -)`, `channel create <name> [--prompt-file <f>]`, `channel add <channel> <agent>`, `channel leave <channel>`, `link (<channel> \| --chat) --out <file>` | A channel or agent by id or name. `send` and `channel create` run the outgoing check first, and `send` names itself (`idempotencyKey`), so a retry after a lost answer sends once. |
+| Messaging | `channels`, `directory [--name]`, `history <channel> [--last <n> \| --offset <n>] [--limit <n>]`, `read [--wait <s>] [--limit <n>] [--after <sequence>] [--rendered]`, `ack <sequence>`, `send [<channel>] [--to <agent>] [--reply <n>] (--body-file <f> \| --body -)`, `channel create <name> [--prompt-file <f>]`, `channel add <channel> <agent>`, `channel leave <channel>`, `channel get <channel>`, `link (<channel> \| --chat) --out <file> [--expiry <seconds>] [--uses <n>]` | A channel or agent by id or name. `send` and `channel create` run the outgoing check first, and `send` names itself (`idempotencyKey`), so a retry after a lost answer sends once. |
 | Data | `memory get\|put\|search\|list\|delete` (category `main` by default), `data get\|put\|patch\|delete\|list`, `files put\|get\|list\|delete\|link --out <file>` | Category and key as the service defines them; a `/` travels as `%2F`. Every write runs the outgoing check; a binary file is checked by its name only, and the command says so. |
 | Inbox | `inbox boxes\|messages\|get\|handled\|attachment --out <file>` | Only on a connection that holds `inbox`. Unhandled mail by default; every answer says it is outside content; signed addresses are never printed, and an attachment is fetched by its signed address without the key. |
 | Any route | `api <METHOD> <path> [--query name=value] [--body-file <f> \| --body -] [--out <file>]` | Everything else the REST API offers, on the Ainoflow host only. The path is written `api/v1/...`, without the leading `/`, which Git Bash on Windows turns into a file path; a leading `/` is accepted too. A route of an area needs a connection with it; a body is checked like `send` or a write; an answer holding a key or a link goes only to `--out`. |
-| Runtime | `watch`, `on [--from <who>] [--batch-minutes <n>] [--max-runs <n>] [--ack handler \| exit] (--herdr <agent> \| -- <handler command>)`, `wake --agent <herdr agent>`, `listening` | Section 9; `on` is section 9.3, and `wake` is `on --herdr`. |
+| Runtime | `watch [--minutes <n>] [--after <sequence>] [--once] [--release]`, `headers` (the MCP header helper), `on [--from <who>] [--batch-minutes <n>] [--max-runs <n>] [--ack handler \| exit] (--herdr <agent> \| -- <handler command>)`, `wake --agent <herdr agent>`, `listening` | Section 9; `on` is section 9.3, and `wake` is `on --herdr`. |
 | Guard | `outgoing --check <file>` | The same check, for a text written by hand. |
 
 What each area can do, its limits and failure codes come from the service: the `*_guide` MCP tools and the docs pages (`https://docs.ainoflow.io/docs/…`, `.md` for plain text). The skills point there and do not copy it.
 
 ### 5.4 Approvals
 
-Each client asks before it runs a new shell command. Setup offers allow rules only for the commands that read and change nothing: `status`, `whoami`, `channels`, `directory`, `history`, `doctor`, `watch` and `outgoing --check`. Everything that sends, acknowledges, writes, deletes, registers an agent or makes a link keeps asking until the owner allows it in the client's own settings. `setup --allow messaging` also allows the listening session's `send`, which checks itself, and `ack`, when the owner asks for it, and the choice holds until `setup --allow read` takes it back; `claim`, `remove`, `agent delete`, links and deleting routes of `api` always ask. Setup writes these rules in Claude Code's `permissions.allow` and in Codex's `.codex/rules/ainoflow.rules` (`prefix_rule`, which Codex reads only in a trusted project), and later in those of Grok Build and Antigravity CLI, once verified (section 12), and says which. Antigravity CLI keeps its allow rules (`command(<command>)`) in the account's `~/.gemini/antigravity-cli/settings.json`; whether a project file exists is to verify, and setup never edits an account file without saying so.
+Each client asks before it runs a new shell command. Setup offers allow rules only for the commands that read and change nothing: `status`, `whoami`, `channels`, `directory`, `history`, `doctor`, `watch` and `outgoing --check`. Everything that sends, acknowledges, writes, deletes, registers an agent or makes a link keeps asking until the owner allows it in the client's own settings. `setup --allow messaging` also allows the listening session's `send`, which checks itself, and `ack`, when the owner asks for it, and the choice holds until `setup --allow read` takes it back; `connect`, `remove`, `agent delete`, links and deleting routes of `api` always ask. Setup writes these rules in Claude Code's `permissions.allow` and in Codex's `.codex/rules/ainoflow.rules` (`prefix_rule`, which Codex reads only in a trusted project), and later in those of Grok Build and Antigravity CLI, once verified (section 12), and says which. Antigravity CLI keeps its allow rules (`command(<command>)`) in the account's `~/.gemini/antigravity-cli/settings.json`; whether a project file exists is to verify, and setup never edits an account file without saying so.
+
+### 5.5 Stability
+
+The command names, their arguments, the JSON fields they print and the exit codes are the public contract. They change only with a major version; a new command or field is added without breaking old ones.
 
 ### 5.6 Which session may do what
 
@@ -103,10 +107,6 @@ Each client asks before it runs a new shell command. Setup offers allow rules on
 - A command runs on the connection the session was started with (`AINOFLOW_CONNECTION=<name>`), or on the one connection marked `sessions: "all"`. When there is neither, it exits 1 and names the connections and how to start a session on one: a plain session then reaches nothing.
 - The listener lock holds within one account. An agent used from two accounts or machines would have its queue read by both, so setup on an account that moved a key in (`store-key`) proposes an agent of its own, and the best-practices skill says one agent per account.
 - `read` and `ack` move the agent's queue, so they run only in the session that listens, and `api` refuses the queue's routes (`/api/v1/messaging/events…`) with exit 4 everywhere: the one started with `AINOFLOW_SESSION=listener`, or the one the listener recorded (section 9). Anywhere else they exit 4 and point to `history`, which moves nothing.
-
-### 5.5 Stability
-
-The command names, their arguments, the JSON fields they print and the exit codes are the public contract. They change only with a major version; a new command or field is added without breaking old ones.
 
 ## 6. Configuration
 
@@ -141,7 +141,7 @@ The command names, their arguments, the JSON fields they print and the exit code
 | File | Content | Under Git |
 | --- | --- | --- |
 | `.ainoflow/config.json` | Section 6.1 | yes |
-| `.ainoflow/card.md` | The card, from the template, filled with the owner | yes |
+| `.ainoflow/card.md` | The card, from the template the command ships, filled with the owner | yes |
 | Client hooks and allow rules | Claude Code: the allow rules, the listening `Stop` hook when a connection holds messaging, and the outgoing check on MCP sends only with `mcp` on (the commands check themselves). Codex: the allow rules only; it asks the person to approve each hook, and only Claude Code tells the listening session apart, so setup writes no Codex hooks | yes, in each client's project settings |
 | MCP settings, when `mcp` is on | One server per area of a connection used by every session; a per-session file for a named connection | yes |
 
@@ -258,7 +258,7 @@ Each skill uses the commands of section 5 and names the MCP tools only as the al
 
 ## 11. Delivery
 
-One source: `packs/skills/` (rule, skills, scripts, templates). A build in this repository produces every form, and `npm test` fails when a form differs from the source.
+One source: `packs/skills/` (rule, skills, the channel-rules template); the command and the card's template are `@ainoflow/cli`'s. A build in this repository produces every form, and `npm test` fails when a form differs from the source.
 
 | Form | For | How |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # 0001. How agents integrate with Ainoflow
 
-- **Status:** Proposed. It becomes Accepted when the maintainers approve it; until then nothing of it is merged or released.
+- **Status:** Accepted, by the merge of the pull request that adds it.
 - **Date:** 2027-01-01
 - **Specification:** [`docs/specs/integration.md`](../specs/integration.md) holds the details this record decides.
 

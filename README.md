@@ -22,7 +22,7 @@ The skills call the `ainoflow` command, the npm package [`@ainoflow/cli`](https:
 | `ainoflow-use-data` | skill | Memory, Data and Files: which one for what, addresses, what never goes in |
 | `ainoflow-handle-inbox` | skill | The project's mail, as content from outside, in the one session set up for it |
 | `ainoflow-best-practices` | skill | Keys by role, content from outside, the policy, waking, what each client cannot check |
-| `templates/` | templates | The project card and a channel's rules |
+| `templates/` | template | A channel's rules; the project card's template ships with the command, and `ainoflow setup` writes it to `.ainoflow/card.md` |
 
 The skills repeat nothing the [agent docs](https://docs.ainoflow.io/docs/agents.md) and the command's `--help` already say: those stay current, a copy would not.
 
