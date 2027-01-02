@@ -10,3 +10,5 @@ Every change a user of the package would notice adds a line under `## [Unrelease
   `ainoflow-best-practices`, and the channel-rules template. Every skill works through the `ainoflow` command,
   `@ainoflow/cli` 0.1.0 or later, for Claude Code and Codex.
 - The contract of that command and the design behind it: `docs/specs/integration.md` and decision 0001.
+- Installs with `intelligence registry add https://github.com/ainoflow/ainoflow-skills.git` and
+  `intelligence package add @ainoflow/skills`, which resolves to the latest release tag.

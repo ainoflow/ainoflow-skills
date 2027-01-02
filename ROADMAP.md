@@ -12,5 +12,3 @@ Open work only: what is missing and how it will be known to be done. Finished it
   that holds only a mailbox reads, handles and marks real mail.
 - **Grok Build and Antigravity CLI** (specification sections 12 and 14): allow rules from `ainoflow setup` and a live
   check of each. Done when the client table of section 12 shows both as checked.
-- **The short install.** Done when `intelligence package add @ainoflow/skills` resolves through a trusted registry,
-  without the `git+` address.
