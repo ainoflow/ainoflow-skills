@@ -159,6 +159,7 @@ Setup reads a version-1 file (`features`, `servers`, `inbox`) and writes version
 - A group that was opt-in (`servers: "opt-in"`, or `chat=opt-in`) becomes a connection of its own with a named session, so a plain session gets neither its MCP servers nor its commands. Only groups that every session had become the connection with `sessions: "all"`.
 - `inbox.label` becomes a connection `inbox` with that label, `sessions: "inbox"` and `untrusted: true`.
 - The MCP servers setup wrote earlier move or go as the new file says.
+- The `.ainoflow/run.mjs` an earlier setup wrote, recognised by its first comment line, is removed, and its hooks and `headersHelper` lines are rewritten to call `ainoflow`; a `run.mjs` the project wrote itself is kept and reported.
 
 Example: `{"label": "p", "features": ["chat"], "servers": "opt-in"}` becomes one connection `{"name": "chat", "label": "p", "areas": ["messaging"], "sessions": "chat"}`, no connection for every session, and `mcp: true` for that session; a plain session's `send` and `read` refuse.
 
