@@ -63,7 +63,7 @@ The package covers the third row and bridges to the second (section 9). It does 
 
 ### 5.1 Invocation
 
-`ainoflow <command> [arguments]`, from any folder. The command lives in its own repository, `ainoflow/ainoflow-cli`, which takes over sections 4 to 9 as its contract. It is installed once per machine from the npm package `@ainoflow/cli` (`bin`, `engines`, no dependencies, no install scripts, it never writes into its own folder or updates itself), so the machine's maintainer installs and updates it. A project keeps no copy of its code; where a project needs a fixed path, as in CI, `.ainoflow/run.mjs` only starts the installed command.
+`ainoflow <command> [arguments]`, from any folder. The command lives in its own repository, `ainoflow/ainoflow-cli`, which takes over sections 4 to 9 as its contract. It is installed once per machine from the npm package `@ainoflow/cli` (`bin`, `engines`, no dependencies, no install scripts, it never writes into its own folder or updates itself), so the machine's maintainer installs and updates it. A project keeps no file of the command's code: the settings setup writes call `ainoflow` itself (`ainoflow listening || true` for the Stop hook, `ainoflow headers` for MCP), so nothing in a project needs updating when the command does. A CI job installs the command like any other tool of the job.
 
 **The project and its label.** The label is the name of the repository in `origin`, lowercased; for a submodule, the outer repository's. Every checkout, worktree and subfolder of a project therefore finds the same key. `.ainoflow/config.json` sets `label` only for an exception: no `origin`, two repositories of one name, a key for part of a project. Without `origin` and without a label the command stops and says what to do; it never guesses.
 
@@ -141,7 +141,6 @@ The command names, their arguments, the JSON fields they print and the exit code
 | File | Content | Under Git |
 | --- | --- | --- |
 | `.ainoflow/config.json` | Section 6.1 | yes |
-| `.ainoflow/run.mjs` | The command | yes |
 | `.ainoflow/card.md` | The card, from the template, filled with the owner | yes |
 | Client hooks and allow rules | Claude Code: the allow rules, the listening `Stop` hook when a connection holds messaging, and the outgoing check on MCP sends only with `mcp` on (the commands check themselves). Codex: the allow rules only; it asks the person to approve each hook, and only Claude Code tells the listening session apart, so setup writes no Codex hooks | yes, in each client's project settings |
 | MCP settings, when `mcp` is on | One server per area of a connection used by every session; a per-session file for a named connection | yes |
@@ -169,8 +168,8 @@ Commands are the path every skill uses. MCP settings are written only when `mcp`
 
 | Client | How the key reaches the server |
 | --- | --- |
-| Claude Code | `headersHelper: node .ainoflow/run.mjs headers` in `.mcp.json`; a named session's servers in `.ainoflow/<name>.mcp.json`, started with `claude --mcp-config <file> --strict-mcp-config`. |
-| Codex CLI | Waits for the service to answer notifications with `202`. Documented then: `env_http_headers`, filled by a launcher (`node .ainoflow/run.mjs exec -- codex`) that puts the key in the child's environment only. |
+| Claude Code | `headersHelper: ainoflow headers` in `.mcp.json`; a named session's servers in `.ainoflow/<name>.mcp.json`, started with `claude --mcp-config <file> --strict-mcp-config`. |
+| Codex CLI | Waits for the service to answer notifications with `202`. Documented then: `env_http_headers`, filled by a launcher (`ainoflow exec -- codex`) that puts the key in the child's environment only. |
 | Grok Build, Gemini CLI | `${VAR}` in headers, filled by the same launcher; Grok Build reads the project's `.mcp.json`. |
 | Antigravity CLI | Headers are literal values in `mcp_config.json` (`serverUrl`), with no documented substitution, so setup writes no MCP settings there: commands only. |
 
@@ -281,7 +280,7 @@ A Herdr plugin (plugin API v1) whose manifest, `herdr-plugin.toml`, sits in a fo
 | Status | action `status` | Who listens for which agent, what waits, the policy in force: `doctor` for the workspace. |
 | Later | a board pane | Channels and waiting messages at a glance. |
 
-- The plugin holds no key: every part calls `node .ainoflow/run.mjs`, which reads the account's key file. The key is never put in `HERDR_PLUGIN_CONFIG_DIR`.
+- The plugin holds no key: every part calls `ainoflow`, which reads the account's key file. The key is never put in `HERDR_PLUGIN_CONFIG_DIR`.
 - Herdr runs plugin commands as the user, with the user's environment, without a shell; on Windows its launcher resolves the usual command shims.
 - `min_herdr_version` is the oldest version the live check passed on.
 
