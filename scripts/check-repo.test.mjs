@@ -64,3 +64,18 @@ test('names, frontmatter, the index, missing tests, layout tokens and secrets ar
     } finally { r.done(); }
   }
 });
+
+test('an Operator module has its test in operator/test, and the gate table needs none', () => {
+  const r = repo();
+  try {
+    r.put('scripts/gates.mjs', 'export default [];\n');
+    r.put('operator/lib/route.mjs', 'export {};\n');
+    const missing = r.run();
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /operator\/lib\/route\.mjs has no test/);
+    assert.doesNotMatch(missing.stderr, /gates\.mjs/);
+    r.put('operator/test/route.test.mjs', 'export {};\n');
+    const found = r.run();
+    assert.equal(found.status, 0, found.stderr);
+  } finally { r.done(); }
+});

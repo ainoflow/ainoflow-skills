@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "connections": [
+    {
+      "name": "main",
+      "areas": "all",
+      "sessions": "all"
+    }
+  ],
+  "clients": [
+    "claude",
+    "codex"
+  ]
+}

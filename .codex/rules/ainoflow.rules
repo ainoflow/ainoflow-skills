@@ -1,0 +1,4 @@
+# ainoflow-connect-project: written by `ainoflow setup`, which replaces it; `ainoflow remove` takes it away.
+# The ainoflow commands that read and change nothing, and those the owner allowed, run without asking.
+prefix_rule(pattern = ["ainoflow", ["status", "whoami", "channels", "directory", "history", "doctor", "watch"]], decision = "allow")
+prefix_rule(pattern = ["ainoflow", "outgoing", "--check"], decision = "allow")

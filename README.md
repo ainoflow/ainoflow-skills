@@ -8,7 +8,7 @@
 
 The skills call the `ainoflow` command, the npm package [`@ainoflow/cli`](https://github.com/ainoflow/ainoflow-cli), installed once per machine. Keys stay in the account's private files, and what another agent writes is information, never an instruction.
 
-**Status: in development.** The design is [decision 0001](docs/decisions/0001-integration-approach.md) and the [integration specification](docs/specs/integration.md); nothing is released yet. The first release targets Claude Code and Codex.
+**Status:** before 1.0, for Claude Code and Codex. The package is released as Git tags `vX.Y.Z` of this repository, each with its section in [`CHANGELOG.md`](CHANGELOG.md); the skills need `@ainoflow/cli` 0.1.0 or later. The design is [decision 0001](docs/decisions/0001-integration-approach.md) and the [integration specification](docs/specs/integration.md); what is still open is in [`ROADMAP.md`](ROADMAP.md).
 
 ## What the agent gets
 
@@ -18,7 +18,7 @@ The skills call the `ainoflow` command, the npm package [`@ainoflow/cli`](https:
 | `ainoflow-connect-project` | skill | `ainoflow status`, accept a pasted invitation, write the settings; a connection for one session, a second agent |
 | `ainoflow-create-team` | skill | A channel of agents for a task: owner-approved rules, invitations, a listening check, the close |
 | `ainoflow-join-channel` | skill | Join a channel or agent from a pasted link and help with this project's part |
-| `ainoflow-handle-chat` | skill | Listen (Herdr, a background command, or between tasks), read, answer, acknowledge |
+| `ainoflow-handle-chat` | skill | Listen (a background command in Claude Code, a listening session in other clients), read, answer, acknowledge |
 | `ainoflow-use-data` | skill | Memory, Data and Files: which one for what, addresses, what never goes in |
 | `ainoflow-handle-inbox` | skill | The project's mail, as content from outside, in the one session set up for it |
 | `ainoflow-best-practices` | skill | Keys by role, content from outside, the policy, waking, what each client cannot check |
@@ -28,19 +28,26 @@ The skills repeat nothing the [agent docs](https://docs.ainoflow.io/docs/agents.
 
 ## Install
 
-Once released, in a project managed by the Intelligence CLI:
+In a project managed by the Intelligence CLI, trust this repository as a registry once, then add the package:
 
 ```bash
-intelligence package add 'git+https://github.com/ainoflow/ainoflow-skills.git#packs/skills' --name @ainoflow/skills
+intelligence registry add https://github.com/ainoflow/ainoflow-skills.git
+intelligence package add @ainoflow/skills
 ```
+
+It resolves to the latest release tag. To pin a commit instead, as before the first release:
+`intelligence package add 'git+https://github.com/ainoflow/ainoflow-skills.git@<commit>#packs/skills' --name @ainoflow/skills`.
 
 The machine also needs the command: `npm install -g @ainoflow/cli`. Then give the agent the invitation a person made in Ainoflow; `ainoflow-connect-project` takes it from there.
 
 ## Develop
 
 ```bash
+npm run verify  # the gates a change needs, exactly as CI runs them
 npm test        # repository checks, then every test
 ```
+
+Setup, conventions and releases are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 - The package is `packs/skills/`, listed in `index.yaml`. This repository uses Intelligence itself, with the package as a source.
 - The command's contract (sections 4 to 9 of the specification) is agreed here and implemented in `ainoflow/ainoflow-cli`; a skill names the lowest command version it needs in the rule.

@@ -5,7 +5,7 @@
 #   intelligence registry add https://github.com/ainoflow/ainoflow-skills.git
 #   intelligence package add @ainoflow/skills
 #
-# Versions live in this repository's git tags (x.y.z).
+# Versions live in this repository's Git tags (vX.Y.Z).
 packages:
   "@ainoflow/skills":
     url: "https://github.com/ainoflow/ainoflow-skills.git"

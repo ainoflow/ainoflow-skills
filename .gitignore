@@ -1,13 +1,25 @@
-# Secrets: a key lives only in ~/.config/ainoflow, never in a repository
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tgz
+
+# Scratch space of agents and people
+.tmp/
+
+# Secrets and local settings: a key lives only in ~/.config/ainoflow, never in a repository; examples are committed
 .env
 .env.*
+!.env.example
+!.env.*.example
+*.credentials
 *.pem
 *.key
 *.p12
 credentials.json
 secrets/
 
-# OS and editor
+# Operating system and editors
 .DS_Store
 Thumbs.db
 *~
@@ -15,7 +27,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
-node_modules/
 
 # Intelligence generated state and tool output
 .intelligence/

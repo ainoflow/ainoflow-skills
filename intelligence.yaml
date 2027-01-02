@@ -19,15 +19,21 @@ schema_version: "0.30.8"
 # '.intelligence/' is CLI-managed (packages + engine content) - never edit it.
 sources:
   rules:
+    - ".intelligence/packages/@ainova-systems/spec/rules"
     - ".intelligence/packages/@ainova-systems/core/rules"
     - ".intelligence/packages/@ainova-systems/sync/rules"
     - "intelligence/rules"
     - "packs/skills/rules"
   agents:
+    - ".intelligence/packages/@ainova-systems/spec/agents"
     - ".intelligence/packages/@ainova-systems/core/agents"
     - ".intelligence/packages/@ainova-systems/sync/agents"
     - "intelligence/agents"
   skills:
+    - ".intelligence/packages/@ainova-systems/operator-clarification/skills"
+    - ".intelligence/packages/@ainova-systems/operator-development/skills"
+    - ".intelligence/packages/@ainova-systems/herdr/skills"
+    - ".intelligence/packages/@ainova-systems/spec/skills"
     - ".intelligence/packages/@ainova-systems/core/skills"
     - ".intelligence/packages/@ainova-systems/sync/skills"
     - "intelligence/skills"
@@ -55,9 +61,18 @@ targets:
 registries:
   - "https://github.com/ainova-systems/intelligence-registry.git"
   - "https://github.com/ainova-systems/intelligence-dev-packs.git"
+  - "https://github.com/ainova-systems/operator-packs.git"
 
 packages:
   "@ainova-systems/sync":
     version: "0.30.8"
   "@ainova-systems/core":
     version: "^0.25.0"
+  "@ainova-systems/spec":
+    version: "^0.25.1"
+  "@ainova-systems/herdr":
+    version: "^0.25.1"
+  "@ainova-systems/operator-development":
+    version: "^0.31.1"
+  "@ainova-systems/operator-clarification":
+    version: "^0.31.1"
