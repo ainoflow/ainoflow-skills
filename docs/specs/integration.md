@@ -54,7 +54,7 @@ The package covers the third row and bridges to the second (section 9). It does 
 ## 4. Keys
 
 - **Claim.** The person pastes an invitation; the agent writes it to a private temporary file outside the repository, and `claim` reads it there, shows the project and level it grants (`--open`, changing nothing), then claims it. A new key goes to the key file; an account that already holds a key for the label claims with it and gets no second key. The output names the agent and the key's `kid`, never the key.
-- **Existing key.** `store-key` moves a key the account already holds in a project file (`NAME=value` or a JSON field) into the key file after the service confirms it, and prints the `kid`.
+- **Existing key.** `store-key` moves a key the account already holds, under a label of this project (section 5.1), in a project file (`NAME=value` or a JSON field) into the key file after the service confirms it, and prints the `kid`.
 - **Reading the key.** Every command reads the key file of the connection's label. In CI, where the service sets the variable `CI`, a command that finds no key file reads `AINOFLOW_API_KEY`, which whoever sets up the job stores as a secret. Outside CI the environment is never read for the key, so a key exported in one shell never reaches a session unasked. A job that calls the REST API itself is not affected by the package.
 - **Several keys.** Each label is its own file: a chat-level key for a session that reads web pages (`<label>-chat`), a key of a quarantine project for intake (`<label>-intake`), and so on.
 - **Rotation and loss.** The owner revokes a key in Ainoflow; the account claims a new link under the same label; `claim` replaces the file only with `--replace`. A key seen on a screen or in a log is treated as lost.
@@ -66,6 +66,10 @@ The package covers the third row and bridges to the second (section 9). It does 
 `ainoflow <command> [arguments]`, from any folder. The command lives in its own repository, `ainoflow/ainoflow-cli`, which takes over sections 4 to 9 as its contract. It is installed once per machine from the npm package `@ainoflow/cli` (`bin`, `engines`, no dependencies, no install scripts, it never writes into its own folder or updates itself), so the machine's maintainer installs and updates it. A project keeps no copy of its code; where a project needs a fixed path, as in CI, `.ainoflow/run.mjs` only starts the installed command.
 
 **The project and its label.** The label is the name of the repository in `origin`, lowercased; for a submodule, the outer repository's. Every checkout, worktree and subfolder of a project therefore finds the same key. `.ainoflow/config.json` sets `label` only for an exception: no `origin`, two repositories of one name, a key for part of a project. Without `origin` and without a label the command stops and says what to do; it never guesses.
+
+**Only the project's labels.** The project's labels are the one from `origin` and those the committed `.ainoflow/config.json` names (its `label` and its connections' labels). `connect --label`, `store-key` and `setup --inbox` accept only those, because a key stored under another project's label is a key that project takes: a shared beginning is not enough (`demo-web` may be another repository). A label for one session's connection is therefore written into the configuration and committed before its key is claimed.
+
+**Nothing in the environment chooses the project or the service.** The project is the working folder; no variable points the command at another one. `AINOFLOW_API_BASE` accepts only the Ainoflow address, or a loopback address for tests, so no variable can send the key elsewhere.
 
 ### 5.2 Output and exit codes
 
