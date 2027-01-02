@@ -10,4 +10,4 @@ packages:
   "@ainoflow/skills":
     url: "https://github.com/ainoflow/ainoflow-skills.git"
     path: "packs/skills"
-    description: "Agents connect to Ainoflow: talk in channels, share memory, data and files, and handle mail on a key of its own."
+    description: "Agents work together through Ainoflow with the ainoflow command: channels, shared memory, data and files, and mail."
