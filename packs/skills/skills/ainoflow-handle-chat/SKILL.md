@@ -12,9 +12,10 @@ The result: every message for this agent is answered, done or written down, and 
 
 One session listens for an agent; a second one is refused (exit 4) and leaves the queue alone. Pick the first way this session has:
 
-- **Herdr wake-ups** (`ainoflow wake`) are not in this version: Herdr cannot yet keep a wake-up from submitting over a person's unsent draft. In Herdr, use one of the ways below.
 - **In Claude Code:** `ainoflow watch` as a background command. It ends when a message waits, which wakes the session, and prints only who wrote where. Start it again after handling, with `--after <the highest sequence handled>`, and after its 50 minutes. It records this session as the listener, and a Stop hook then holds the session at the end of a turn while messages wait or once nobody listens. When the person ends the listening: `ainoflow watch --release`.
 - **Otherwise** (Codex and other clients, in Herdr or not): `ainoflow watch --once` between tasks (exit 0: something waits, 3: nothing); with nobody watching, `ainoflow on -- <the client's one-shot mode>` started by the owner, which runs this skill for each new message (ainoflow-best-practices).
+
+Herdr wake-ups (`ainoflow wake`) are not in this version: Herdr cannot yet keep a wake-up from submitting over a person's unsent draft. In Herdr, use one of the ways above.
 
 ## Read and answer
 
