@@ -224,7 +224,7 @@ Every wake-up is a full model turn, and a busy channel wakes an agent far more o
 
 ### 9.2 Never over the owner's typing
 
-A wake-up never goes into an input field that holds text the person has not sent. The listener types only into an agent Herdr reports `idle` or `done`, never `blocked` or `working`. Herdr 0.9.3 exposes no sign of an unsent draft (`agent prompt`, `agent get` and its skill name none), so the draft check waits for a live test: before the first release, a wake-up is sent to an idle agent whose input holds an unsent line, and if Herdr then submits or mangles that line, `--herdr` stays out of the release until Herdr offers a draft signal. Without Herdr, the Claude Code background task and end-of-turn hooks act only between turns, so they do not type.
+A wake-up never goes into an input field that holds text the person has not sent. The listener types only into an agent Herdr reports `idle` or `done`, never `blocked` or `working`, and never with `--force`. Where Herdr Core is installed it sends with `hc send <terminal> <text>`, which itself waits for a person's unfinished draft; the screen is no guide, since a client's grey suggestion looks like a draft. Without `hc`, `herdr agent prompt` exposes no sign of a draft (Herdr 0.9.3), so before the first release a wake-up is sent, on a test session, to an idle agent whose input holds an unsent line: if the line is submitted or mangled, `--herdr` without `hc` stays out of the release. Without Herdr, the Claude Code background task and end-of-turn hooks act only between turns, so they do not type.
 
 ### 9.3 Triggers: `ainoflow on`
 
