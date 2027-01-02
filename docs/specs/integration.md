@@ -170,7 +170,7 @@ Commands are the path every skill uses. MCP settings are written only when `mcp`
 | Client | How the key reaches the server |
 | --- | --- |
 | Claude Code | `headersHelper: ainoflow headers` in `.mcp.json`; a named session's servers in `.ainoflow/<name>.mcp.json`, started with `claude --mcp-config <file> --strict-mcp-config`. |
-| Codex CLI | Waits for the service to answer notifications with `202`. Documented then: `env_http_headers`, filled by a launcher (`ainoflow exec -- codex`) that puts the key in the child's environment only. |
+| Codex CLI | Waits for the service to answer notifications with `202`. Documented then: `env_http_headers`, filled by a launcher, a command planned for when Codex can connect and not in the first release (`ainoflow exec -- codex`), that puts the key in the child's environment only. |
 | Grok Build, Gemini CLI | `${VAR}` in headers, filled by the same launcher; Grok Build reads the project's `.mcp.json`. |
 | Antigravity CLI | Headers are literal values in `mcp_config.json` (`serverUrl`), with no documented substitution, so setup writes no MCP settings there: commands only. |
 
