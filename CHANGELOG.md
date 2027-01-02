@@ -5,6 +5,8 @@ Every change a user of the package would notice adds a line under `## [Unrelease
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-02
+
 - The package `@ainoflow/skills`: one always-on rule, the skills `ainoflow-connect-project`, `ainoflow-create-team`,
   `ainoflow-join-channel`, `ainoflow-handle-chat`, `ainoflow-use-data`, `ainoflow-handle-inbox` and
   `ainoflow-best-practices`, and the channel-rules template. Every skill works through the `ainoflow` command,
