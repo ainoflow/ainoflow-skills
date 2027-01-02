@@ -37,7 +37,8 @@ own agents run the skills they change.
   `scripts/check-repo.mjs` checks it, and that every skill a text names exists.
 - The repository is public. No file, commit, branch or pull request names a private project, agent, person, server,
   customer or machine path, or tells of the owner's private work; placeholders are `myproject`, `demo`, `example.com`.
-- No key, invitation link or password anywhere; `check-repo.mjs` refuses one.
+- No key, invitation link or password anywhere, and no `.ainoflow/names`: this repository's private names stay in
+  the account's `~/.config/ainoflow/ainoflow-skills.names` (contract section 8.5). `check-repo.mjs` refuses both.
 - Everything in the repository is English.
 - The package is released as a Git tag `vX.Y.Z` of this repository; Intelligence resolves it through `index.yaml`.
 

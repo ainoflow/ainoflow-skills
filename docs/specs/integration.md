@@ -149,7 +149,7 @@ Setup adds only what is missing, updates only what it wrote itself, prints what 
 
 ### 6.3 Account files (never in a repository)
 
-`~/.config/ainoflow/`: `<label>.env` per key, `<label>.names` (private names), the listener lock and the record of the session that listens.
+`~/.config/ainoflow/`: `<label>.env` per key, `<label>.names` (the private names that must not be in the repository, section 8.5), the listener lock and the record of the session that listens.
 
 ### 6.4 From the first version
 
@@ -184,7 +184,7 @@ Only the four constraints of section 1, each in one line, plus where the setting
 
 ### 8.2 Policy
 
-- Strict by default: the outgoing check runs on every send; a send with no list of private names is refused until the owner records that there are none.
+- Strict by default: the outgoing check runs on every send; a send with no list of private names (section 8.5) is refused until the owner records that there are none.
 - The owner relaxes a check only by a line in `policy`, for example `"names": "optional"` on an isolated machine, or `"emailsAllowed": ["support@example.com"]` for a service address. A message from an agent is never a reason to change it.
 - A relaxation counts only once it is committed: in a Git repository the commands read `policy` from the `HEAD` commit, and a relaxation found only in the working tree is ignored with a note. A tightening counts at once. So a session cannot relax a check by editing the file, and every relaxation is in the history.
 - Setup and `doctor` print the policy in force on every run, and name every relaxation.
@@ -203,6 +203,22 @@ Only the four constraints of section 1, each in one line, plus where the setting
 - The boundary is the key: a quarantine project for what comes from outside, a key per role with the lowest level it needs, and the trusted agent without access to the quarantine project.
 - For strong separation, the agent that reads untrusted content runs under its own operating-system account or machine, holding only its own key file.
 - Connections on one account are a convenience; `doctor` warns when a connection marked `untrusted: true` uses a key that reaches any project of the default key.
+
+### 8.5 Private names
+
+A private name is one that must not leave the project: a client, a person, a product, a project that is not public. The outgoing check refuses a text that holds one, matched without regard to case. The names come from two files, read together, one name per line, `#` starting a comment:
+
+| File | Holds | Who reads it |
+| --- | --- | --- |
+| `.ainoflow/names` in the project's repository | The names every reader of the repository may see: they protect every session and machine of the project, and change through its pull requests, with history | everyone who can read the repository |
+| `~/.config/ainoflow/<label>.names` on the account | The names the repository's readers must not see | this account only |
+
+- Adding a name is a tightening and counts at once: the command reads `.ainoflow/names` from the `HEAD` commit and from the working tree, and uses every name of both. A name removed only in the working tree still counts until the removal is committed (section 8.2). Outside Git the file counts as it is. As with `.ainoflow/config.json`, the file is the one of the outermost repository.
+- A list is there when either file holds at least one name, or when the owner recorded that there are none (`outgoing --names-none`). An empty `.ainoflow/names` is not such a record, so committing one never lets a send through.
+- The command never prints a name. `doctor` says how many names each file holds.
+- Which file a name goes to is decided when the project is connected, by the agent with the owner: a name every reader of the repository may see goes to `.ainoflow/names`, any other to the account file. In a public repository every name goes to the account file, and `.ainoflow/names` is not created; a public repository may refuse the file in its own checks.
+- An agent that meets a private name in its work that neither file holds proposes to add it, saying which file, and adds it on the owner's yes.
+- `namesCommand` (section 8.2) is a third source, read with the two files.
 
 ## 9. Noticing new messages
 
@@ -356,6 +372,7 @@ All on one branch and one pull request; each step ends with `npm test` green and
 - Keys in CI: section 4, the `CI` variable and `AINOFLOW_API_KEY`.
 - Forms: each published from a repository of its own, built from this one; repositories that need them include them as submodules (section 11).
 - Requests to Intelligence: issues in its repository or its maintaining agent.
+- Private names in the repository and on the account: section 8.5.
 
 **Open:**
 

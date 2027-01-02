@@ -5,6 +5,8 @@ Every change a user of the package would notice adds a line under `## [Unrelease
 
 ## [Unreleased]
 
+- The contract describes shared private names in a committed `.ainoflow/names` (section 8.5); the command does not read it yet.
+
 ## [0.1.0] - 2027-01-02
 
 - The package `@ainoflow/skills`: one always-on rule, the skills `ainoflow-connect-project`, `ainoflow-create-team`,

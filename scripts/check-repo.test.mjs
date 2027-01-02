@@ -79,3 +79,13 @@ test('an Operator module has its test in operator/test, and the gate table needs
     assert.equal(found.status, 0, found.stderr);
   } finally { r.done(); }
 });
+
+test('a committed list of private names is refused in this public repository', () => {
+  const r = repo();
+  try {
+    r.put('.ainoflow/names', '# private names\nexample client\n');
+    const result = r.run();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /\.ainoflow\/names: this repository is public/);
+  } finally { r.done(); }
+});

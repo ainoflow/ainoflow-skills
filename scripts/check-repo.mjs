@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks what a test cannot: the packs follow the Intelligence naming and frontmatter, index.yaml points at them,
-// every skill a text names exists, every script has a test, and no credential or machine path is in a file of this
-// public repository.
+// every skill a text names exists, every script has a test, and no credential, machine path or list of private names
+// is in a file of this public repository.
 //   node scripts/check-repo.mjs [--root <repository>]
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -77,6 +77,10 @@ for (const path of all.filter((p) => /\.(md|mjs)$/.test(p) && !p.startsWith('doc
     if (!skillNames.has(name)) problems.push(`${path} names the skill ${name}, which no pack holds`);
   }
 }
+
+// The repository is public, so a committed list of private names would publish them: they stay on the account
+// (contract section 8.5).
+if (all.includes('.ainoflow/names')) problems.push('.ainoflow/names: this repository is public, so its private names stay in ~/.config/ainoflow/<label>.names');
 
 // No credential, link or machine path in any file.
 const secret = [
