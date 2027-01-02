@@ -59,8 +59,13 @@ for (const pack of readdirSync(join(root, 'packs')).filter((p) => statSync(join(
 
 // Every script has its test, and no script holds an Intelligence layout token, which sync would rewrite.
 // scripts/test.mjs is the runner of every test, so it has none of its own; a *.fixture.mjs is code of the tests.
-for (const script of all.filter((path) => path.endsWith('.mjs') && !path.endsWith('.test.mjs') && !path.endsWith('.fixture.mjs') && path !== 'scripts/test.mjs')) {
-  if (!existsSync(join(root, script.replace(/\.mjs$/, '.test.mjs')))) problems.push(`${script} has no test`);
+// scripts/gates.mjs is the gate table verify runs, so a wrong one fails verify itself. The Operator workflow keeps its
+// tests in operator/test/, one per module.
+const testOf = (script) => script.startsWith('operator/')
+  ? `operator/test/${script.split('/').pop().replace(/\.mjs$/, '.test.mjs')}`
+  : script.replace(/\.mjs$/, '.test.mjs');
+for (const script of all.filter((path) => path.endsWith('.mjs') && !path.endsWith('.test.mjs') && !path.endsWith('.fixture.mjs') && !['scripts/test.mjs', 'scripts/gates.mjs'].includes(path))) {
+  if (!existsSync(join(root, testOf(script)))) problems.push(`${script} has no test`);
   if (/<(content-dir|module|manifest|sync-cmd|package-dir)>/.test(read(script))) problems.push(`${script} holds an Intelligence layout token`);
 }
 

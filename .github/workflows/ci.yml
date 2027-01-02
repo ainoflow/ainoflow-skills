@@ -1,0 +1,47 @@
+name: ci
+
+# The repository's gates, by the same command a contributor runs (profile `verify`, package.json `verify`), on Ubuntu
+# and Windows, from the oldest Node `engines` names to the newest. No path or branch filters: a check that does
+# not run counts as passed on GitHub, so the gate table of scripts/gates.mjs decides what applies.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: verify (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['22', '24', '26']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      # Restores the packages of intelligence.lock, the gate runner among them, and renders: a committed file that
+      # changes was stale.
+      - run: npm install --global --ignore-scripts @ainova-systems/intelligence@latest
+      - run: intelligence sync
+      - run: git diff --exit-code
+      - name: Gates of the change
+        if: github.event_name == 'pull_request'
+        run: npm run verify -- --ci --base "origin/${{ github.base_ref }}"
+      - name: Every gate
+        if: github.event_name == 'push'
+        run: npm run verify -- --ci --all --base "origin/${{ github.ref_name }}"
