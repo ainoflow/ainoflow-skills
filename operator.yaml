@@ -1,0 +1,65 @@
+# The Operator runtime's manifest (@ainova-systems/operator) for this repository: pull-request delivery through the
+# operator-development pack's phase skills, one skill per phase, and the clarification pack's clarify. Started from
+# the pack's reference manifest (operator-contract > references/operator.example.yaml) and the one of
+# ainova-systems/intelligence; every key is in the runtime's docs/manifest.md. The background service is the
+# owner's step: `operator service install`, once they say go.
+contract: 1
+project: ainoflow-skills
+state: { provider: file }
+# The branch every slot starts from, freshly fetched from origin. While the main checkout is on another branch, the
+# daemon starts no job: docs/manifest.md > base.
+base: main
+terminal: hc
+herdr:
+  workspace: ainoflow-skills
+# The root sessions: a communication session the person talks to, and a monitor for failures and stuck jobs.
+root:
+  instructions: operator/root.md
+  args: ['--permission-mode', 'auto']
+pools:
+  # One delivery slot, w1 (operator/development.json `slots`), a worktree of this checkout the runtime creates when
+  # first needed. A pull request keeps it from intake until it merges or closes.
+  slot:
+    hold: subject
+    workspaces:
+      w: { count: 1, cwd: '../ainoflow-skills-{name}', herdr: 'ainoflow-skills-{name}', worktree: true }
+  # The clarification slot, c1 (`clarifySlots`): it only settles queue items that wait on an owner decision.
+  clarify-slot:
+    workspaces:
+      c: { count: 1, cwd: '../ainoflow-skills-{name}', herdr: 'ainoflow-skills-{name}', worktree: true }
+workflows:
+  development:
+    timezone: UTC
+    triggers:
+      - { every: 5m, run: discover }
+      - { on: poke, run: discover }       # operator trigger development poke: look now
+    operations:
+      discover: { kind: script, command: node operator/discover.mjs, timeout: 3m, exclusive: true }
+      held-claim: { kind: script, command: 'd="$(dirname "${OPERATOR_MANIFEST:-operator.yaml}")"; OPERATOR_CONFIG="$d/operator/development.json" node "$d/.intelligence/packages/@ainova-systems/operator-development/skills/operator-contract/scripts/held-claim.mjs"', pool: slot, access: read, timeout: 5m, notify: [done] }
+      intake:    { kind: interactive, engine: claude, skill: operator-intake,    model: sonnet, pool: slot, placement: herdr, timeout: 1h, retries: 2, retryDelay: 30m, args: ['--permission-mode', auto, '--effort', medium] }
+      plan:      { kind: interactive, engine: claude, skill: operator-plan,      model: opus,   pool: slot, placement: herdr, tabs: per-subject, timeout: 2h, retries: 2, retryDelay: 30m, args: ['--permission-mode', auto, '--effort', high] }
+      implement: { kind: interactive, engine: claude, skill: operator-implement, model: opus,   pool: slot, placement: herdr, tabs: per-subject, timeout: 4h, retries: 2, retryDelay: 30m, args: ['--permission-mode', auto, '--effort', high] }
+      # The review: another engine than the one that implemented, read-only, in the pull request's own slot; on
+      # Claude while Codex is unavailable.
+      review:
+        kind: agent
+        engine: codex
+        fallback: claude
+        agent: dev-code-reviewer
+        schema: operator/schemas/code-review.schema.json
+        thread: per-subject
+        then: review-verdict
+        pool: slot
+        access: read
+        timeout: 45m
+        retries: 4
+        retryDelay: 30m
+        prompt: >-
+          Run the git-review-pr skill (profile review_skill) for pull request {subject}, read-only,
+          with the operation input file {input}: its checkout is the location under judgement and its
+          body the pull request body. Post nothing; the complete report comment goes in "report".
+          Answer only with the JSON your output schema requires.
+      review-verdict: { kind: agent, engine: claude, skill: operator-review, model: sonnet, pool: slot, timeout: 30m, retries: 2, retryDelay: 30m, args: ['--permission-mode', auto, '--effort', low] }
+      verify:    { kind: interactive, engine: claude, skill: operator-verify,    model: sonnet, pool: slot, placement: herdr, tabs: per-subject, timeout: 2h, retries: 2, retryDelay: 30m, notify: [done, needs-input, failed], args: ['--permission-mode', auto, '--effort', high] }
+      merge:     { kind: interactive, engine: claude, skill: operator-merge,     model: sonnet, pool: slot, placement: herdr, tabs: per-subject, timeout: 30m, retries: 2, retryDelay: 30m, args: ['--permission-mode', auto, '--effort', high] }
+      clarify:   { kind: interactive, engine: claude, skill: operator-clarify,   model: opus,   pool: clarify-slot, placement: herdr, tabs: per-subject, timeout: 3h, retries: 2, retryDelay: 30m, notify: [needs-input, failed], args: ['--permission-mode', auto, '--effort', high] }

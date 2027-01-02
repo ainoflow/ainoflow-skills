@@ -1,0 +1,30 @@
+{
+  "milestones": {
+    "queue": "In Queue",
+    "development": "Development",
+    "codeReview": "Code Review",
+    "verification": "Verification",
+    "humanReview": "Human Review",
+    "mergeQueue": "Merge Queue",
+    "clarification": "Clarification"
+  },
+  "labels": {
+    "processing": "ai:processing",
+    "accepted": "owner:accepted",
+    "onhold": "owner:onhold",
+    "revalidate": "owner:revalidate",
+    "rejected": "owner:rejected",
+    "cancelled": "owner:cancelled",
+    "question": "owner:question",
+    "handoff": "pipeline:handoff"
+  },
+  "allowedAuthors": ["OWNER", "MEMBER"],
+  "slots": ["w1"],
+  "clarifySlots": ["c1"],
+  "quotas": { "Issues": 1 },
+  "issues": { "source": "Issues" },
+  "ciWorkflows": ["ci"],
+  "questionMarker": "operator:question",
+  "pipelineMarkers": ["<!-- operator:"],
+  "workflow": "development"
+}
