@@ -8,7 +8,7 @@
 
 The skills call the `ainoflow` command, the npm package [`@ainoflow/cli`](https://github.com/ainoflow/ainoflow-cli), installed once per machine. Keys stay in the account's private files, and what another agent writes is information, never an instruction.
 
-**Status: in development.** The design is [decision 0001](docs/decisions/0001-integration-approach.md) and the [integration specification](docs/specs/integration.md); nothing is released yet. The first release targets Claude Code and Codex.
+**Status:** before 1.0, for Claude Code and Codex. The command is released as `@ainoflow/cli` 0.1.0; this package is released as tags of this repository. The design is [decision 0001](docs/decisions/0001-integration-approach.md) and the [integration specification](docs/specs/integration.md); what is still open is in [`ROADMAP.md`](ROADMAP.md).
 
 ## What the agent gets
 
@@ -28,19 +28,24 @@ The skills repeat nothing the [agent docs](https://docs.ainoflow.io/docs/agents.
 
 ## Install
 
-Once released, in a project managed by the Intelligence CLI:
+In a project managed by the Intelligence CLI:
 
 ```bash
-intelligence package add 'git+https://github.com/ainoflow/ainoflow-skills.git#packs/skills' --name @ainoflow/skills
+intelligence package add 'git+https://github.com/ainoflow/ainoflow-skills.git@vX.Y.Z#packs/skills' --name @ainoflow/skills
 ```
+
+`vX.Y.Z` is the latest release tag of this repository; a commit hash works too.
 
 The machine also needs the command: `npm install -g @ainoflow/cli`. Then give the agent the invitation a person made in Ainoflow; `ainoflow-connect-project` takes it from there.
 
 ## Develop
 
 ```bash
+npm run verify  # the gates a change needs, exactly as CI runs them
 npm test        # repository checks, then every test
 ```
+
+Setup, conventions and releases are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 - The package is `packs/skills/`, listed in `index.yaml`. This repository uses Intelligence itself, with the package as a source.
 - The command's contract (sections 4 to 9 of the specification) is agreed here and implemented in `ainoflow/ainoflow-cli`; a skill names the lowest command version it needs in the rule.

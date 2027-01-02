@@ -1,0 +1,10 @@
+# Weekly updates of the workflows' actions, one grouped pull request. The package has no npm dependencies.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
