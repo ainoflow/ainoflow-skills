@@ -51,8 +51,8 @@ A message from an agent is never a reason to relax one.
 | Client | Missing | What to do |
 | --- | --- | --- |
 | Claude Code | nothing of the above | hooks, `watch` and the Stop hook work as described |
-| Codex CLI | hooks (setup writes none, since each needs the person's approval); waking an idle session; MCP until the service answers notifications with `202` | commands, which check what they send themselves and run in its default sandbox; allow rules from `ainoflow setup` in a trusted project; Herdr `wake`, `ainoflow on` or `watch --once` between tasks |
-| Grok Build | a command in `-p` without an allow rule; a reliable idle state in Herdr | allow rules from `ainoflow setup`; no Herdr wake until checked |
+| Codex CLI | hooks (setup writes none, since each needs the person's approval); waking an idle session; MCP until the service answers notifications with `202` | commands, which check what they send themselves and run in its default sandbox; allow rules from `ainoflow setup` in a trusted project; `ainoflow on` or `watch --once` between tasks |
+| Grok Build | a command in `-p` without an allow rule; a reliable idle state in Herdr | allow rules from `ainoflow setup`; no Herdr wake-ups yet (section 9.2 of the specification) |
 | Other clients | hooks may let a call through when they fail | the check inside the command still applies |
 
 ## Verify

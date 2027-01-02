@@ -224,7 +224,7 @@ Every wake-up is a full model turn, and a busy channel wakes an agent far more o
 
 ### 9.2 Never over the owner's typing
 
-A wake-up never goes into an input field that holds text the person has not sent. The listener types only into an agent Herdr reports `idle` or `done`, never `blocked` or `working`, and never with `--force`. Where Herdr Core is installed it sends with `hc send <terminal> <text>`, which itself waits for a person's unfinished draft; the screen is no guide, since a client's grey suggestion looks like a draft. Without `hc`, `herdr agent prompt` exposes no sign of a draft (Herdr 0.9.3), so before the first release a wake-up is sent, on a test session, to an idle agent whose input holds an unsent line: if the line is submitted or mangled, `--herdr` without `hc` stays out of the release. Without Herdr, the Claude Code background task and end-of-turn hooks act only between turns, so they do not type.
+A wake-up never goes into an input field that holds text the person has not sent. The listener types only into an agent Herdr reports `idle` or `done`, never `blocked` or `working`, and never with `--force`. The screen is no guide, since a client's grey suggestion looks like a draft, so only the tool that types can hold a draft back. Checked live with `hc` 0.1.23: `hc send` waits for a person's unfinished draft only up to its `draft_wait` (at most 60 s after the last key by default), then types after the draft and submits both, and `herdr agent prompt` shows no draft at all (Herdr 0.9.3). Neither keeps this rule, so **Herdr wake-ups (`wake`, `on --herdr`) are not in the first release.** They ship once the tool that types can hold a draft without a time limit (a request to Herdr Core: a `send` option or setting that never submits over a draft), and `wake` then refuses to start without it. Raising `draft_wait` only narrows the window, so it is no substitute. Without Herdr, the Claude Code background task and end-of-turn hooks act only between turns, so they do not type.
 
 ### 9.3 Triggers: `ainoflow on`
 
@@ -342,11 +342,11 @@ All on one branch and one pull request; each step ends with `npm test` green and
 2. The command as the package `@ainoflow/cli`: `status` and `connect` first, so projects can be connected before the rest ships; then `api`, messaging, data and inbox commands, the outgoing check inside them and inside writes, retries, exit codes and JSON output, with tests.
 3. Configuration version 2, connections, migration from version 1, `doctor`, `remove`, allow rules and hooks for Claude Code and Codex.
 4. Skills rewritten around the commands; `ainoflow-use-data` and `ainoflow-best-practices`; the rule cut to section 8.1.
-5. Waking: `wake --agent` through Herdr, which is how an idle Codex is woken, the wake policy and filter, the draft guard; the Claude Code Stop hook and Codex's end-of-turn hook.
+5. Waking: `watch` and the Claude Code Stop hook; `on` with a handler, which is how an unattended Codex or any client is started for new messages; the wake policy and filter. Herdr wake-ups wait for a draft-safe send (section 9.2).
 6. The live checks of section 13 for Claude Code and Codex, and for Grok Build; fixes until every row holds; the package as the Intelligence package and the Agent Skills folder.
 7. The maintainers' accept, merge and the first release.
 
-**After it, each a version that adds to the contract:** Antigravity CLI; the Herdr extension (section 11.1) and its listing; the Claude Code and Antigravity plugins; each form in a repository of its own; the requests to Intelligence.
+**After it, each a version that adds to the contract:** Herdr wake-ups, once a send can hold a draft without a time limit; Antigravity CLI; the Herdr extension (section 11.1) and its listing; the Claude Code and Antigravity plugins; each form in a repository of its own; the requests to Intelligence.
 
 ## 15. Decided and open
 
