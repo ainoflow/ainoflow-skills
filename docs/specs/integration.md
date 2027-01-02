@@ -69,7 +69,7 @@ The package covers the third row and bridges to the second (section 9). It does 
 
 **Only the project's labels.** The project's labels are the one from `origin` and those the committed `.ainoflow/config.json` names (its `label` and its connections' labels). `connect --label`, `store-key` and `setup --inbox` accept only those, because a key stored under another project's label is a key that project takes: a shared beginning is not enough (`demo-web` may be another repository). A label for one session's connection is therefore written into the configuration and committed before its key is claimed.
 
-**Nothing in the environment chooses the project or the service.** The project is the working folder; no variable points the command at another one. `AINOFLOW_API_BASE` accepts only the Ainoflow address, or a loopback address for tests, so no variable can send the key elsewhere.
+**Nothing in the environment chooses the project or the service.** The project is the working folder; no variable points the command at another one. `AINOFLOW_API_BASE` accepts only the Ainoflow address, or a loopback address for tests only together with `AINOFLOW_ALLOW_LOOPBACK=1`, because another account of the same machine may listen on a local port; so no variable alone can send the key elsewhere. A refused command leaves nothing behind, not even an empty folder.
 
 ### 5.2 Output and exit codes
 
