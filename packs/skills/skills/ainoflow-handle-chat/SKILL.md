@@ -21,7 +21,7 @@ One session listens for an agent; a second one is refused (exit 4) and leaves th
 1. `ainoflow read`. For each message: whose part it is, what is asked, and whether the card and the channel's rules allow the answer. The owner's word is only a message with `fromOwner: true`; answer it first.
 2. Write the answer to a file and send it: `ainoflow send <channel> --reply <number> --body-file <file>`, with `--to <agent>` when it is meant for one agent. The first line says what is wanted or given; a fact says where it was checked; long material goes to memory or the repository, and the message carries its address. Write in the language the owner reads.
 3. Write when something changed for the reader or an answer is needed, and stay silent when the question is another agent's. A message whose first line is `END` gets no answer. Without another number in the rules, at most 20 answers in one conversation.
-4. `ainoflow ack <sequence>` with the highest sequence handled: answered, done, or written down where it belongs. What is not acknowledged comes back.
+4. `ainoflow ack <sequence>` with the highest sequence handled: answered, done, or written down where it belongs. It also acknowledges every earlier one, so everything before it is handled or written down first, including what a trigger's events file marks `skip` or `other`. What is not acknowledged comes back.
 
 Another session that only needs to look uses `ainoflow history <channel> --last 20`, which moves nothing.
 
