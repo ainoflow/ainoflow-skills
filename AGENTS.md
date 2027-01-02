@@ -11,6 +11,8 @@ Source of truth: `intelligence/` | Sync: `intelligence sync` | Install: `npm ins
 
 | Agent | Tier | Access | Description |
 |-------|------|--------|-------------|
+| spec-architect | heavy | full | Software architect for specs, decision records, and module boundaries. Designs and documents; writes contracts and skeletons, never feature code. |
+| spec-docs-writer | standard | full | Keeps documentation, decision records, and intelligence artifacts in sync with the code. Documentation engineer, not a marketer. |
 | dev-code-reviewer | standard | readonly | Reviews pending changes and pull requests for correctness, conventions, boundaries, tests, and security. Read-only. |
 | dev-qa-verifier | standard | readonly | Executes a change's declared verification steps against the running software and reports what was observed. Read-only. |
 | dev-test-engineer | standard | full | Test strategy and coverage across unit, integration, contract, and end-to-end levels. Builds the net that makes AI-paced change safe. |
@@ -21,6 +23,37 @@ Source of truth: `intelligence/` | Sync: `intelligence sync` | Install: `npm ins
 
 | Skill | Description |
 |-------|-------------|
+| operator-clarify | Take the most important queue item waiting on an owner decision, plan its answer, settle it with the owner one question at a time in a documentation pull request, and merge it once every question is answered. Runs as the runtime's clarify operation, or by hand. |
+| operator-answer-questions | Go through what the pipeline waits on the person for - its open questions and stopped runs - one at a time, post each answer where the run reads it, then list the pull requests waiting for the person's accept. Run by hand, one pass per run; with a PR number, only that pull request. |
+| operator-contract | The run contract every operator-* skill follows: input, result, claims, owner labels and questions, comment markers, judging stages, and running by hand. Load it before running any operator-* skill. |
+| operator-finalize-manual | Hand a task the owner started by hand in a manual slot to the runtime: open or reuse its pull request there, bind it to that slot and let the runtime run every phase in it until it merges or closes. Run only by hand; the runtime's own pick is operator-intake. |
+| operator-implement | Run one Development round for a pull request through the project's implementation skill, then hand the pushed head to review in `codeReview`, or a complete, reviewed, green head to `verification`. Runs as the runtime's implement operation, or by hand. |
+| operator-intake | Take the next non-conflicting item from the project's work queue, or a trusted queue issue, into the development pipeline, adopt a pull request handed to the pipeline, or close an owner-rejected or cancelled attempt and maintain its queue item. Runs as the runtime's intake operation, or by hand. |
+| operator-judge-issue | Judge, read-only, whether an issue's request belongs in this product before anyone plans it: fit, concerns, or decline. The default issue gate assessment (operator_config issueGate.assess); posts nothing. |
+| operator-judge-plan | Judge one pull request's plan before implementation, read-only: approve it, return findings the planner can fix, or name the one question only the owner can answer. The default profile plan_review_skill; posts nothing. |
+| operator-merge | Merge one owner-accepted pull request, or one whose review the project's skip rule waived, only while its checks, factors and business gates still hold on the accepted head. Runs as the runtime's merge operation, or by hand. |
+| operator-plan | Capture the acceptance criteria and write the implementation plan for one queued pull request, then hand it to the `development` milestone. Runs as the runtime's plan operation, or by hand. |
+| operator-plan-review | Post a finished runtime plan review of one pull request head as its report, then send the PR on to development, back to planning with the findings, or to the owner. Runs as the runtime's plan-review-verdict operation. |
+| operator-product-review | Post a finished runtime product review of one pull request head as its report, write ai:approved when it approves, then send the PR on to verification or back to development, planning or the owner. Runs as the runtime's product-review-verdict operation. |
+| operator-release | Publish the release already prepared on the default branch on the project's schedule, under the owner's standing authorization: nothing pending ends quietly, an open manual step asks the owner first. Runs as the runtime's scheduled release operation, or by hand. |
+| operator-review | Post a finished runtime review of one pull request head as its review report, write ai:reviewed when it passes, then move the PR from `codeReview` to development, or to verification after a clean review of a finished head. Runs as the runtime's review-verdict operation. |
+| operator-verify | Admit the oldest waiting draft to QA, verify its current head and triage owner feedback, then hand the pull request to Human Review or back to Development. Runs as the runtime's verify operation, or by hand. |
+| dev-coordinate-agents | Delegates changes to the agents that own them and coordinates local or remote Herdr Core (hc) sessions: launch, steer, track, hand off, stop. Writing a prompt for a fresh session of the same work is dev-handoff. |
+| spec-answer | Resolves a blocked spec's open decisions with the developer, one at a time, records what each answer changed, and corrects an earlier answer on request. Questions owned by someone outside the session stay open. |
+| spec-approve | Records the owner's approval of a reviewed spec: the autonomous queue's entry, or the supervised approval line when the profile asks for one. Under the default supervised setting a plan with no open question is already approved. |
+| spec-audit-docs | Audits documentation claims against the code and classifies each mismatch as drift or violation. Read-only by default. |
+| spec-cancel | Retires a spec as cancelled or superseded with the reason recorded, and reconciles the docs it had drafted. |
+| spec-close | Confirms a merged spec actually shipped - PR merged, steps ticked, docs reconciled - then archives it per the project's convention. |
+| spec-continue | Resumes an in-progress spec: audits inherited work for drift, then continues from the first unticked work step. |
+| spec-create | Captures a brief verbatim for planning when no tracker item covers the task. Tracker intake is spec-pull. |
+| spec-decision | Records an architecture decision behind a three-condition gate. A standing law belongs in its rule, behavior in the feature doc - not here. |
+| spec-document | Writes or updates one documentation artifact - feature, rule, glossary, model, or architecture - from what the code actually does. |
+| spec-execute | Executes a planned spec through parallel subagents, one testable slice each, gates re-run until dry, and takes an in-scope fix in the developer's words, also on a finished plan. Refuses while any question on the spec stays open. |
+| spec-execute-next | Picks the highest-value approved spec, drives it to an outcome-labeled pull request, and resets the workspace. Autonomous mode only. |
+| spec-init | Scaffolds the in-repo docs substrate for spec-driven work and migrates existing documentation into it. Runs once, after `dev-init`, before the first spec. |
+| spec-plan | Derives sourced requirements from a captured spec, maps them to executable steps and decisions, and replans in place when scope changes. |
+| spec-pull | Pulls one tracker item into a spec, read-only against the tracker, and updates that same spec in place on every re-run. With no tracker item, spec-create is the path. |
+| spec-validate | Fact-checks a plan against the repository and its source. Returns errors to planning and leaves decisions for the developer. Read-only on code. |
 | dev-deliver | Runs one task from the owner's first sentence to a released change through whichever skills the project ships for each phase, pausing only at phase boundaries. Executing an already-planned spec, and stopping at the pull request, is spec-execute. |
 | dev-deliver-next | Picks the next non-conflicting item from the project's work queue - or the next N, each in its own worktree - and runs dev-deliver on it, then returns the checkout to the integration branch. |
 | dev-handoff | Writes a self-contained prompt a fresh session pastes to continue this work, for when context runs short or a session ends. |
@@ -56,6 +89,8 @@ Source of truth: `intelligence/` | Sync: `intelligence sync` | Install: `npm ins
 
 ### Rules
 
+- spec-discipline (global)
+- spec-orchestration (global)
 - dev-context-engineering (global)
 - dev-rollback-safety (global)
 - dev-skill-first (global)
@@ -64,6 +99,8 @@ Source of truth: `intelligence/` | Sync: `intelligence sync` | Install: `npm ins
 - git-commit-conventions (global)
 - git-workflow (global)
 - intelligence-authoring (scoped)
+- [context](intelligence/rules/context.md) (global)
+- [dev-project-profile](intelligence/rules/dev-project-profile.md) (global)
 - [ainoflow](packs/skills/rules/ainoflow.md) (global)
 
 ---
@@ -71,6 +108,83 @@ Source of truth: `intelligence/` | Sync: `intelligence sync` | Install: `npm ins
 ## Project Context
 
 <!-- Inlined from always-on rules in intelligence/rules/ -->
+
+
+# Spec Discipline
+
+A spec makes AI output reviewable: review becomes output-versus-standard instead of reconstructing intent from a diff. Apply it where it pays:
+
+- **Implement directly**: small, clear, single-module, no contract changes - unless profile `spec_min_level` asks every change for a record.
+- **Spec first**: multi-module, contract or API change, new feature, migration risk. Intake is `spec-pull` when a tracker item exists or could be made (it carries provenance and drift keys), `spec-create` for a change no tracker item covers; either way `spec-plan` writes the plan before execution.
+- A boundary-crossing change always gets a written contract - every unwritten boundary is an implied contract someone will break.
+- No spec ceremony bigger than the change, and a plan is never proof of correctness - the gates decide.
+
+## One change, one key
+
+A spec is a folder of two files or a single file, under one stable key. The default folder is `NNN-<slug>/` with `NNN-requirements.md` and `NNN-plan.md`. Profile `spec_folder` selects the next free number, `date-id` (key `<yyMMdd>-<item id>`, date alone without an item), or `date-slug` (the entire `<yyMMdd>-<slug>` folder name is the key). For dated keys, `spec_grouping` uses the key date for the year or quarter, even on a later move. The recommended naming for every record, file or folder, is `date-id`: `<key>-<slug>`, as in `261219-92-sync-link-newlines` (`261219-sync-link-newlines` without an item); a project keeps the mode it set.
+
+A single-file record is named as its folder would be, plus `.md`, with the key read from that name by the same `spec_folder` rule, and `spec.mjs promote` turns `<name>.md` into `<name>/`. It holds both files' contents in one document: `source_format: verbatim` frontmatter, the plan sections from `## Requirements` on, then `## Source as captured`, which runs to the end, so a heading inside the captured words is never read as the plan's. It exists only under profile `spec_min_level: file`, for a change below the threshold above; past it, or under `folder`, the spec is a folder.
+
+Under the default `none` a change below the threshold gets no repository record: its plan goes into the pull request body under one `## Plan`, sections one level down, replaced on a rerun with every other section kept, or, with no pull request, back to the caller for direct implementation. `spec.mjs --body` reads that plan like a spec's; it has no approval line and no archive.
+
+`spec-plan` picks the shape and promotes a file to a folder in place. Every law here holds for both shapes; where one names the requirements file or the plan, a single file is both.
+
+Create under `specs_dir`. Search all active and archived roots first (`spec-validate`). A re-pull updates the same active spec in place. Keep archived, cancelled and superseded records as history. An ambiguous key needs an exact path. With profile `spec_archive: move`, the pull request that delivers a spec also moves it, key unchanged, to the first `spec_archive_dirs` root under its `spec_grouping` folder (the key's date, else the move's), and new specs start flat in `specs_dir`; a project skill named by `spec_archive_skill` overrides it.
+
+New intakes mark the requirements file `source_format: verbatim` and keep the original words under `## Source as captured`. The plan opens with numbered `## Requirements` and their sources. Without the marker, read the numbered requirements from the requirements file and keep the existing shape. All readers use this split, including approval and execution.
+
+A committed plan holds only what stays true after the commit: no uncommitted-file lists, branch distances, tool versions, line numbers or drifting counts.
+
+## Status follows artifacts
+
+Status is read from what exists, never written as a second answer to a question the files already answer, and `spec.mjs status` (`spec-validate`) is its one reader: requirements only, or a single file without plan sections = `requirements`; an open question standing, or any line under `## Open questions` that is not one = `blocked`; plan present, no open question = `planned`; work steps partially ticked = `in-progress`; all ticked = `completed`. One state cannot be read from artifacts - an abandoned spec looks exactly like one nobody started - so `cancelled` is written, with reason and date, and only by `spec-cancel`. Autonomous mode adds one more written signal, the owner's queue decision (`spec-approve`); see `spec-orchestration`.
+
+With profile `approval: explicit`, a supervised plan also needs the line `spec-approve` writes as the plan's last line, `approved: <name> <yyyy-mm-dd> <digest>`, using `spec.mjs digest <spec>`. It binds the source and derived requirements for verbatim intake and keeps the original `git hash-object` of the requirements file for legacy specs. While that digest matches, the plan reads `approved`; once the requirements move it reads `stale` until `spec-plan` replans, which removes the line.
+
+Optional plan frontmatter `queue: ready` signals availability to a project's picker. It never grants approval or changes `spec.mjs status`. The mode's approval and question checks still apply.
+
+## Questions
+
+- **An open question blocks execution, never planning.** The plan is written and the question lives in it; `spec-execute` refuses while one stands and names each.
+- **A question is a fact or a decision.** A fact (a path, a sibling, a command, an executor, what the code does) is found by the agent in the tracker, the docs and the code; one the plan got wrong is a `[plan error]` that `spec-plan` fixes. A decision has more than one defensible answer that nothing in the repository settles and no sensible default covers, and only decisions reach a person.
+- **A decision has the three-part shape**: options (`Context:` with the precedents checked, `Suggested:` with what it changes and its evidence, each `Other option:`), `Keep it open:`, and `Your answer:`, plus `Depends on: <n>` when its suggestion rests on another answer. Its number names it for the life of the plan. Decisions are asked one at a time, each once its dependencies are answered, as `dev-working-with-people` asks a question.
+- **An answered question is its one line plus `Answer:` and `Changed:`**; the evidence stays in git history, and `spec-answer` can correct an answer later.
+- A requirement no step can deliver becomes an open question, never a line in "Risks" - the plan's coverage table enforces this.
+
+## Resources
+
+A spec resolves every resource it requires and stores none: evidence (a render, a screenshot) goes to a gitignored scratch dir; a product asset (an icon, a font, a static file the build ships) enters the product tree via a work step; content goes to the system that owns it, named as a field. An asset merely mentioned is an asset nobody is bringing.
+
+## The docs chain
+
+Feature docs (behavior today) link to a spec (this change) link to code, found by convention not search. At execution end the spec folds back into updated feature docs, durable rules, and decision records (`spec-execute` Phase D, `spec-decision`, `spec-audit-docs`).
+
+
+# Orchestration
+
+How a planned spec is executed. Spec content, files, status, and questions belong to `spec-discipline`; this rule owns only the run.
+
+- **Two execution modes** (profile `execution_mode`). `supervised` (default): plan presence with no open question is the approval - no approve ceremony - and execution ends with changes left uncommitted on the feature branch; the developer reviews the diff and runs the git flow. Profile `approval` and `execute_through` change both ends (`spec-execute`). `autonomous`: the owner fills a queue via `spec-approve`, `spec-execute-next` drains it; execution commits at milestones and ends at an outcome-labeled PR.
+- **Consistency first.** The spec is the contract; matching the spec, the rules, and the product's precedent outranks speed and cleverness. Precedent is how the product already does the same thing: its UI and copy, API contracts, where it keeps data, decisions taken, glossary. A retired precedent (deprecated, or replaced by a current convention or decision) is never copied; a project may list them in the shape of `spec-retired-conventions`. Rules win over plans - flag and override.
+- **Delegate by pointers.** A subagent this run starts gets a fresh context carrying only pointers - what to read and which inline skills to invoke - never re-explained instructions, the #1 source of cross-session divergence. A forked skill (`context: fork`) is never one it invokes: it already is a worker, so the orchestrator runs it itself. The prompt's parts are `spec-execute` > Phase C.
+- **One subagent = one testable slice**, never a layer. Parallel by default when file sets are disjoint.
+- **No new pattern without a cited precedent.** An element the product has no precedent for is a decision the plan puts to the developer, never one an executor makes.
+- **Cross-cutting gate before every commit**: grep removed/renamed symbols across the whole tree; only the orchestrator sees across subagent scopes.
+- **A step is ticked only when a re-run of its gate comes back dry.**
+- **PR labels (autonomous).** A run ends at a labeled PR: exactly one outcome (`ai:completed` | `ai:manual` | `ai:failed`) plus the success factors it earned, each fresh at the head commit - meanings and writers in `git-workflow`. Autonomous runs never merge.
+- **Conflict gate.** Never start work whose file scope overlaps an open PR; one task = one branch = one PR (`git-workflow`).
+
+## Where a finding goes
+
+| A finding after planning | goes to |
+|---|---|
+| A comment on the open pull request | `git-finalize-pr`, in its next round |
+| Any other fix inside the spec's scope, finished plans included | `spec-execute <spec> <text>` |
+| A change of scope | the intake again, then `spec-plan` replans in place |
+| Outside the spec's scope, before merge | `## Review findings`, for the developer |
+| Work after the merge | a new task draft for the developer, or a record where profile `defect_log` points |
+
+With profile `tracker_writes: scope-notes`, a scope change is also posted to the tracker item as one short note, on the developer's yes to its exact text (`dev-working-with-people`, `dev-external-writes`), and the next `spec-pull` reads it as scope. The default `none` writes nothing to the tracker.
 
 
 # Context Engineering
@@ -189,6 +303,188 @@ Profile `pr_success_factors` declares the set a PR must carry (default: both). A
 **A factor is a claim about one commit, not about the PR.** It counts only while *fresh*: the stage report that earned it names the current head, and every other input it judged is unchanged - the declared verification steps, and the body whose claims a review judged, can be edited without moving the head. A factor this pack does not write is fresh when it was applied after the head commit landed. A review of only the commits since an earlier reviewed head - that head an ancestor, no merge from the base between them - carries the earlier verdict forward to the new head. A push invalidates every factor whether or not anyone removed it; no gate trusts a label without checking freshness, and a stale factor means one thing only: that stage must run again.
 
 Autonomous runs never merge themselves; what makes a PR accept-ready is *Ready, delivered, released*.
+
+# The Ainoflow skills package (ainoflow/ainoflow-skills)
+
+`@ainoflow/skills` is an Intelligence package that teaches coding agents to work together through Ainoflow: talk in
+channels, share memory, data and files, and handle the project's mail. It holds one always-on rule, the skills and
+the channel-rules template; every call to Ainoflow goes through the `ainoflow` command (npm `@ainoflow/cli`,
+repository `ainoflow/ainoflow-cli`), which this package teaches and never copies. This repository also owns the
+contract that command implements: `docs/specs/integration.md` and `docs/decisions/`.
+
+**The contract is agreed here first.** A new command, argument, field or exit code, or a changed meaning, is a pull
+request to `docs/specs/integration.md` with a message in the shared Ainoflow channel, before `ainoflow-cli` builds it.
+The skills name only commands and options the contract lists; `npm test` and the pull request's verification check
+that. The rule names the lowest command version the skills need.
+
+**The skills stay short.** What the service's documentation (`docs.ainoflow.io/docs/...`, `.md` for plain text) and
+the command's `--help` already say is pointed to, never copied: a copy agrees the day it is written and drifts the day
+the source changes.
+
+## Layout
+
+```
+packs/skills/rules/ainoflow.md    the always-on rule: four points that hold in every session
+packs/skills/skills/<name>/       one skill each: ainoflow-<verb>-<noun>, SKILL.md and its templates
+docs/specs/integration.md          the design and the command's contract
+docs/decisions/                    numbered decision records
+scripts/                           the repository checks (check-repo.mjs), the test runner, gates.mjs of verify
+operator.yaml operator/            the Operator workflow; its discovery is taken from ainova-systems/intelligence
+index.yaml                         the registry entry Intelligence reads to resolve @ainoflow/skills
+```
+
+This repository uses its own package as an Intelligence source (`packs/skills/` in `intelligence.yaml`), so its
+own agents run the skills they change.
+
+## Invariants
+
+- The package holds no code: no `.mjs`, `.js` or `.cjs` under `packs/`. Code belongs to the command.
+- Skills are named `ainoflow-<verb>-<noun>`, each with a description under 250 characters and under 1,500 words;
+  `scripts/check-repo.mjs` checks it, and that every skill a text names exists.
+- The repository is public. No file, commit, branch or pull request names a private project, agent, person, server,
+  customer or machine path, or tells of the owner's private work; placeholders are `myproject`, `demo`, `example.com`.
+- No key, invitation link or password anywhere; `check-repo.mjs` refuses one.
+- Everything in the repository is English.
+- The package is released as a Git tag `vX.Y.Z` of this repository; Intelligence resolves it through `index.yaml`.
+
+## Commands
+
+```
+npm run verify     the gates a change needs (scripts/gates.mjs), exactly as CI runs them
+npm test           the repository checks, then every test
+intelligence sync  renders AGENTS.md and the client folders from packs/ and intelligence/
+```
+
+Codex reads at most 32 KiB of `AGENTS.override.md` by default, and this project's is larger: a machine that runs
+Codex here sets `project_doc_max_bytes` to 65536 or more in its Codex `config.toml`.
+
+Not set up yet, on purpose: the Operator background service (`operator service install`, the owner's step).
+
+# Project Profile
+
+> Filled from the repository for the intelligence-dev-packs `core` pack. Skills resolve each value in order: this
+> profile, then auto-detection, then asking once. Plain `key: value` lines only.
+
+## Branching
+
+- default_branch: main              <!-- detected: origin/HEAD -> origin/main -->
+- integration_branch: none          <!-- trunk-based on main -->
+- branch_prefixes: feature/, bugfix/, hotfix/
+- update_strategy: merge
+- conflict_skill: git-resolve-conflicts
+- protected_branches: main          <!-- every change lands through a pull request the owner merges -->
+- direct_lane: none                 <!-- nothing is pushed straight to main -->
+
+## Commits
+
+- commit_style: pack-default        <!-- one line, capital first letter, past tense, no prefixes -->
+- reference_ids: none
+- artifact_language: english        <!-- everything in the repository is English; see source-language-english -->
+- regenerate: intelligence sync     <!-- AGENTS.md and the client folders are rendered from packs/ and intelligence/ -->
+
+## Verification
+
+- typecheck: none                   <!-- plain JavaScript scripts and Markdown -->
+- lint: none
+- test: npm test                    <!-- scripts/check-repo.mjs, then node --test over every *.test.mjs -->
+- verify: npm run verify            <!-- the core pack's verify-runner over scripts/gates.mjs; CI runs the same on Ubuntu and Windows -->
+- coverage_gate: none
+- verify_section: Manual Verification
+- qa_env: local                     <!-- a package of rules and skills: steps run in a checkout or an empty project -->
+- app_run: none
+- app_url: none
+- code_review_skill: auto
+- qa_checks: auto
+- digest_exclude: none
+
+## Workspace
+
+- handoff_dir: auto
+- secrets_file: none                <!-- no credentials in the repository: keys live only in ~/.config/ainoflow -->
+
+## Delivery flow
+
+- flow_intake: auto
+- flow_implement: auto
+- flow_approvals: per-gate
+- worktree_policy: auto
+- worktree_root: auto
+- worktree_create: none
+- worktree_remove: none
+- flow_queue: none
+- to_base_command: none
+
+## Pull requests
+
+- cli: gh                           <!-- detected: origin is github.com/ainoflow/ainoflow-skills -->
+- pr_target: auto
+- merge_method: squash              <!-- the owner merges; one pull request is one change in main -->
+- pr_template: auto                 <!-- .github/PULL_REQUEST_TEMPLATE.md -->
+- pr_risk_size: off
+- pr_size_thresholds: small <= 5 files & 50 lines; large >= 20 files or 400 lines; else medium
+- pr_risk_globs: none
+- pr_success_factors: ai:verified, ai:reviewed
+- max_pr_rounds: 3
+- draft_ready: finalize
+- delete_local_branch: true
+- delete_remote_branch: false
+- post_merge: none
+
+## Releases
+
+<!-- The package @ainoflow/skills is released as a Git tag of this repository, which the Intelligence CLI resolves
+     (index.yaml); nothing is published to npm from here. -->
+- release_flow: tag-on-default
+- release_cut: release-pr           <!-- release/x.y.z branch -> pull request -> merge -> the owner tags the merge commit -->
+- release_review: pr-section: Deployment notes
+- manual_apply_globs: none
+- drift_check: none
+- changelog: continuous             <!-- every change adds a line under ## [Unreleased]; a release turns it into ## [x.y.z] -->
+- release_docs: none
+- release_artifact: github-release  <!-- a GitHub Release with the changelog section as its notes -->
+- release_notes: changelog-section
+- tagger: maintainer                <!-- only the owner sets v* tags and publishes releases -->
+- version_source: changelog
+- tag_format: vX.Y.Z
+
+## Documentation
+
+<!-- docs/specs/integration.md is the contract of the package and of the ainoflow command that
+     ainoflow/ainoflow-cli implements; it is a behaviour document, kept as features_dir. Change specs go to
+     docs/todo and are archived to docs/changes. -->
+- specs_dir: docs/todo
+- spec_folder: date-id
+- spec_active_dirs: none
+- spec_archive_dirs: docs/changes
+- spec_archive: move
+- spec_grouping: year-quarter
+- spec_min_level: none              <!-- a change below the spec threshold keeps its plan in its pull request body -->
+- execution_mode: supervised
+- approval: implicit
+- execute_through: none
+- spec_checks: none
+- features_dir: docs/specs
+- rules_dir: none
+- decisions_dir: docs/decisions
+- adr_naming: numbered              <!-- the existing 0001-<slug>.md convention -->
+- decision_lifecycle: log           <!-- a record is written as accepted; its pull request proposes it and the merge accepts it -->
+- defect_log: tracker
+
+## Operator
+
+<!-- The operator-development pack's keys; a key left out takes its default. The discovery command is taken from
+     operator/ of ainova-systems/intelligence, as ainoflow/ainoflow-cli does, since no pack ships one. -->
+- operator_config: operator/development.json
+- operator_discover: node operator/discover.mjs
+- forge_cli: OPERATOR_CONFIG=operator/development.json node .intelligence/packages/@ainova-systems/operator-development/skills/operator-contract/scripts/forge-github.mjs
+- flow_plan: spec-plan
+
+## Tracker
+
+- tracker: github
+- tracker_cli: gh
+- tracker_item_ref: #123
+- tracker_writes: none
 
 
 # Ainoflow

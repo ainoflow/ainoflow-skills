@@ -14,3 +14,27 @@ packages:
     path: "packs/core"
     resolved: "v0.25.0"
     sha: "1360f6443d0df7f2f25f8e2d1c7b410fc64ca694"
+  "@ainova-systems/spec":
+    requested: "^0.25.1"
+    url: "https://github.com/ainova-systems/intelligence-dev-packs.git"
+    path: "packs/spec"
+    resolved: "v0.25.1"
+    sha: "585a1860c79b0db3bd858c992f64fec2f735000c"
+  "@ainova-systems/herdr":
+    requested: "^0.25.1"
+    url: "https://github.com/ainova-systems/intelligence-dev-packs.git"
+    path: "packs/herdr"
+    resolved: "v0.25.1"
+    sha: "585a1860c79b0db3bd858c992f64fec2f735000c"
+  "@ainova-systems/operator-development":
+    requested: "^0.31.1"
+    url: "https://github.com/ainova-systems/operator-packs.git"
+    path: "packs/development"
+    resolved: "v0.31.1"
+    sha: "fc4715e6fe196aa89daa8cb61ce20c9a2813eeef"
+  "@ainova-systems/operator-clarification":
+    requested: "^0.31.1"
+    url: "https://github.com/ainova-systems/operator-packs.git"
+    path: "packs/clarification"
+    resolved: "v0.31.1"
+    sha: "fc4715e6fe196aa89daa8cb61ce20c9a2813eeef"
