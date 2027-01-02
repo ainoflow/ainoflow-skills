@@ -5,6 +5,10 @@ Every change a user of the package would notice adds a line under `## [Unrelease
 
 ## [Unreleased]
 
+- The contract (section 8.5): private names can also be in a committed `.ainoflow/names`, shared by every session
+  and machine of the project, beside the account's list for names the repository's readers must not see. The skills
+  use it once the `ainoflow` command reads it.
+
 ## [0.1.0] - 2027-01-02
 
 - The package `@ainoflow/skills`: one always-on rule, the skills `ainoflow-connect-project`, `ainoflow-create-team`,
