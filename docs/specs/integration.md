@@ -314,7 +314,7 @@ Commands (section 5) need only that the client runs shell commands, which all li
 
 ## 13. Verification
 
-**Automated, on every change:** every script has its tests; `npm test` also checks names, references, the forms against the source, and that no file holds a key or a machine path. CI runs it on Ubuntu and Windows, Node 20 and 22.
+**Automated, on every change:** every script has its tests; `npm test` also checks names, references, the forms against the source, and that no file holds a key or a machine path. CI runs it on Ubuntu and Windows, Node 22, 24 and 26; Node 20 is past its end of life.
 
 **Live, before a version is released:**
 

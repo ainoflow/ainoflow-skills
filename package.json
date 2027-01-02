@@ -5,7 +5,7 @@
   "description": "An Intelligence package that connects coding agents to Ainoflow: messaging, memory, data, files and mail.",
   "license": "MIT",
   "engines": {
-    "node": ">=20.12"
+    "node": ">=22"
   },
   "scripts": {
     "test": "node scripts/test.mjs"
